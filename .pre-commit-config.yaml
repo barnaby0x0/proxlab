@@ -1,0 +1,33 @@
+repos:
+  - repo: local
+    hooks:
+      # 1. Secrets dans ce qui est indexé
+      - id: gitleaks
+        name: gitleaks (secrets)
+        entry: gitleaks git --pre-commit --staged --redact --verbose
+        language: system
+        pass_filenames: false
+
+      # 2. State, plans, cache Terraform (dossier ou archive), archives, tokens, .env
+      #    Les *.env sous envs/ sont des index Vault : autorisés
+      - id: block-sensitive-files
+        name: bloque state / plan / .terraform / archives / .env / tokens
+        language: fail
+        entry: "Fichier sensible interdit. Retire-le de l'index : git rm --cached <fichier>"
+        files: '(\.tfstate(\..*)?$|(^|/)tfplan[^/]*$|\.tfplan$|(^|/)\.terraform(\.tgz|/)|\.(tgz|tar|tar\.gz|zip)$|(^|/)[^/]*\.env(\..*)?$|(^|/)\.vault-token$|(^|/)crash\.log$)'
+        exclude: '(^|/)envs/.*\.env$'
+
+      # 3. tfvars autorisés uniquement dans un répertoire envs/
+      - id: block-tfvars-outside-envs
+        name: bloque les tfvars hors de envs/
+        language: fail
+        entry: "tfvars hors d'un répertoire envs/ : risque de secrets. Déplace-le ou ignore-le."
+        files: '\.tfvars(\.json)?$'
+        exclude: '(^|/)envs/'
+
+      # 4. Formatage Terraform, sur les fichiers indexés uniquement
+      - id: terraform-fmt
+        name: terraform fmt
+        entry: terraform fmt -check
+        language: system
+        files: '\.(tf|tfvars)$'

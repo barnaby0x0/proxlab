@@ -1,0 +1,11 @@
+lload='while IFS=':' read -r e k v; do eval "export $e=\"\$(vault kv get -field=$k $v)\""; done < .env'
+lload_template_vars() {
+  local envfile="$1"
+  local json="{}"
+  while IFS=':' read -r key path; do
+    [ -z "$key" ] && continue
+    val=$(pass "$path")
+    json=$(jq --arg k "$key" --arg v "$val" '. + {($k): $v}' <<< "$json")
+  done < "$envfile"
+  export TF_VAR_template_vars="$json"
+}

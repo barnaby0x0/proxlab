@@ -1,0 +1,85 @@
+---
+id: "paperless"
+vm_id: 5000
+index: 0
+metadata:
+  type: lxc
+target_node: "${proxmox_node}"
+description: "Container managed by terraform: http server"
+tags: ["automation", "terraform", "paperless"]
+hostname: "paperless"
+cpu:
+  cores: 2
+memory:
+  dedicated: 2048
+  swap: 1024
+network_interfaces:
+  eth0:
+    name: "eth0"
+    bridge: "vnet01"
+ipv4_configs:
+  eth0:
+    address: "10.1.0.55/24"
+    gateway: "10.1.0.1"
+
+disks:
+  disk0:
+    datastore_id: "local-lvm"
+    size: 60
+
+idmaps:
+  # ---- UID ----
+  - container_id: 0
+    host_id: 100000
+    size: 1000
+    type: uid
+  - container_id: 1000
+    host_id: 65534
+    size: 1
+    type: uid
+  - container_id: 1001
+    host_id: 101001
+    size: 64535
+    type: uid
+  # ---- GID ----
+  - container_id: 0
+    host_id: 100000
+    size: 1000
+    type: gid
+  - container_id: 1000
+    host_id: 65534
+    size: 1
+    type: gid
+  - container_id: 1001
+    host_id: 101001
+    size: 64535
+    type: gid
+
+
+mount_points:
+  mount0: 
+    volume: "/mnt/pve/paperless-nfs"
+    path: "/opt/data"   
+
+unprivileged: true
+startup:
+  order: "3"
+
+
+provision:
+  enable: true
+  restart_before_provision: true
+  connection:
+    interface: "eth0"
+  inline:
+    - |
+      apt-get update && apt-get install -y vim curl locales
+      SCRIPT="install_sqlite.sh"
+      curl -fsSL http://${http_server_url}/files/scripts/install/paperless/$${SCRIPT} | bash
+
+
+hook_script_file_id: ""
+ssh_public_keys: ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1oFq0GYt8j7vg2nNAJNzwBtqrdOUDp8CMQwLRiz4Vz user@ull"]
+post_template: false
+hooked: true
+deploy: true

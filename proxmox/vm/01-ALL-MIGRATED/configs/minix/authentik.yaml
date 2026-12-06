@@ -1,0 +1,74 @@
+---
+id: "authentik"
+vm_id: 9020
+metadata:
+  type: vm
+template_id: "1000"
+hostname: "authentik"
+domain: "net.local"
+cpu_type: "x86-64-v2-AES"
+cpu_cores: 4
+cpu_sockets: 1
+memory:
+  floating: 1024
+  dedicated: 3072
+vm_user: "sysadmin"
+disks:
+  disk0:
+    interface: "virtio0"
+    storage: "local-lvm"
+    size: 20
+    iothread: true
+    discard: "ignore"
+vm_tags: ["authentik", "docker", "terraform"]
+template_tag: "registry"
+started: true
+onboot: true
+target_node: "${proxmox_node}"
+target_node_domain: ""
+dns_servers: ["8.8.8.8", "8.8.4.4"]
+network_devices:
+  eth0:
+    bridge: "vnet01"
+    addresses: "10.1.0.244/24"
+    gateway4: "10.1.0.1"
+    routes:
+      - to: "default"
+        via: "10.1.0.1"
+        metric: "10"            
+users:
+  - name: "user"
+    password: "$6$tGz.h5alKsD5IOP2$yfQ1RTnXjdLnmCQxFG70Jf3d24YAb8Bsb/qZ/iW0aokkahPQ8qlRhgC2ZpVYkcK.CQh579k3IF3f2LTDAMsKH/"
+    groups: "[adm, sudo]"
+    lock_passwd: "false"
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    shell: "/bin/bash"
+    ssh_authorized_keys: "\n      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1oFq0GYt8j7vg2nNAJNzwBtqrdOUDp8CMQwLRiz4Vz user@ull"
+
+files:
+  - path: "/tmp/deploy-authentik.sh"
+    permissions: "0700"
+    content: |
+      #!/bin/bash
+      set -euo pipefail
+      cd /home/user
+      wget -q https://docs.goauthentik.io/compose.yml
+      {
+        echo "PG_PASS=$(openssl rand -base64 36 | tr -d '\n')"
+        echo "AUTHENTIK_SECRET_KEY=$(openssl rand -base64 60 | tr -d '\n')"
+        echo "AUTHENTIK_ERROR_REPORTING__ENABLED=true"
+      } >> .env
+      chown user:users compose.yml .env
+      sudo -H -u user bash -c 'cd /home/user && docker compose up -d'
+
+
+
+cmds: [
+  "usermod -aG docker user",
+  "bash /tmp/deploy-authentik.sh"
+]
+
+cloudinit_templates:
+  user_data_path: "cloud-init/user_data_hostname"
+
+deploy: true

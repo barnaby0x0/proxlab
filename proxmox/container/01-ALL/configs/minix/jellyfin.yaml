@@ -1,0 +1,83 @@
+---
+id: "jellyfinlxc"
+vm_id: 111
+index: 0
+metadata:
+  type: lxc
+target_node: "${proxmox_node}"
+description: "Container managed by terraform: http server"
+tags: ["automation", "terraform", "jellyfinlxc"]
+hostname: "jellyfinlxc"
+fw_options:
+  enabled: true
+fw_rules:
+  - type: "in"
+    action: "ACCEPT"
+    comment: "Allow from caddy"
+    source: "+caddy-proxy"
+    dport: "8096"
+    proto: "tcp"
+    log: "nolog"
+    enabled: true  
+  - type: "in"
+    action: "ACCEPT"
+    comment: "Allow from kuma"
+    source: "kuma"
+    dport: "8096"
+    proto: "tcp"
+    log: "nolog"
+    enabled: true         
+  - type: "in"
+    action: "ACCEPT"
+    comment: "Allow SSH from management"
+    source: "+management"
+    dport: "22"
+    proto: "tcp"
+    log: "nolog"
+    enabled: true 
+cpu:
+  cores: 4
+memory:
+  dedicated: 3072
+  swap: 64
+network_interfaces:
+  eth0:
+    name: "eth0"
+    bridge: "vnet01"
+    firewall: true    
+ipv4_configs:
+  eth0:
+    address: "10.1.0.25/24"
+    gateway: "10.1.0.1"
+
+disks:
+  disk0:
+    datastore_id: "local-lvm"
+    size: 20
+
+mount_points:
+  mount0: 
+    volume: "/mnt/pve/jellyfin"
+    path: "/opt/data"   
+
+features:
+  nesting: true
+
+startup:
+  order: "3"
+
+unprivileged: true
+
+provision:
+  enable: true
+  connection:
+    interface: "eth0"
+  inline:
+    - |
+      apt-get update && apt-get install -y curl
+      curl -fsSL http://${http_server_url}/files/scripts/install/jellyfin/install.sh | bash
+
+      
+hook_script_file_id: ""
+ssh_public_keys: ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1oFq0GYt8j7vg2nNAJNzwBtqrdOUDp8CMQwLRiz4Vz user@ull"]
+deploy: true

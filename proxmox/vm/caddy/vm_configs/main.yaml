@@ -1,0 +1,171 @@
+---
+id: "caddy"
+vm_id: 920
+metadata:
+  type: vm
+replicas: 1
+template_id: "1000"
+hostname: "caddy"
+domain: "net.local"
+cpu_type: "x86-64-v2-AES"
+cpu_cores: 1
+cpu_sockets: 1
+memory: 512
+vm_user: "sysadmin"
+disks:
+  disk0:
+    interface: "virtio0"
+    storage: "local-lvm"
+    size: 20
+    iothread: true
+    discard: "ignore"  
+vm_tags: ["vault","alpine", "terraform", "testing", "docker"]
+template_tag: "caddy"
+started: true
+onboot: true
+target_node: "pve"
+target_node_domain: ""
+dns_servers: ["8.8.8.8", "8.8.4.4"]
+firewall_enabled: false
+fw_rules:
+  - type: "in"
+    action: "ACCEPT"
+    comment: "Allow SSH rpi router"
+    source: "192.168.1.101"
+    dport: "22"
+    proto: "tcp"
+    log: "info"
+    enabled: true 
+  - type: "in"
+    action: "ACCEPT"
+    comment: "Allow vault port"
+    source: "192.168.1.101,10.0.0.22,10.0.0.23"
+    dport: "8200"
+    proto: "tcp"
+    log: "info"
+    enabled: true  
+
+network_devices:
+  eth0:
+    bridge: "vnet01"
+    addresses: "10.0.0.117/24"
+    gateway4: "10.0.0.1"
+    firewall: true
+    dhcp: false
+    routes:
+      - to: "default"
+        via: "10.0.0.1"
+        metric: "1"
+users:
+  - name: "user"
+    password: "$6$tGz.h5alKsD5IOP2$yfQ1RTnXjdLnmCQxFG70Jf3d24YAb8Bsb/qZ/iW0aokkahPQ8qlRhgC2ZpVYkcK.CQh579k3IF3f2LTDAMsKH/"
+    groups: "[adm, sudo]"
+    lock_passwd: "false"
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    shell: "/bin/bash"
+    ssh_authorized_keys: "\n      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1oFq0GYt8j7vg2nNAJNzwBtqrdOUDp8CMQwLRiz4Vz user@ull"
+
+files:
+  - path: /home/user/docker-compose.yml
+    content: |
+      services:
+        caddy-proxy:
+          image: caddy:2
+          container_name: caddy-proxy
+          restart: unless-stopped
+          volumes:
+            - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+            - caddy_proxy_data:/data
+            - caddy_proxy_config:/config
+          ports:
+            - "80:80"
+            - "443:443"
+            - "5443:5443"
+            - "5443:5443/udp"
+            - "443:443/udp"
+          networks:
+            internal:
+              aliases:
+                - app.lan   # <--- permet au serveur ACME de résoudre app.lan vers ce conteneur
+                - nginx.lan
+            web:
+      
+      networks:
+        internal:
+          driver: bridge
+        web:
+          driver: bridge
+      
+      volumes:
+        caddy_proxy_data:
+        caddy_proxy_config:
+
+    permissions: '0644'
+    owner: root:root
+
+  - path: "/tmp/Caddyfile"
+    permissions: "0600"
+    content: |
+      {
+          # Désactive le TLS automatique — Cloudflare gère le certificat côté edge
+          # Caddy écoute en HTTP simple, cloudflared fait le tunnel chiffré
+          auto_https off
+      
+          # Interface admin (localhost uniquement, ne jamais exposer)
+          admin localhost:2019
+      
+          # Logs structurés (optionnel mais recommandé)
+          log {
+              output file /var/log/caddy/access.log
+              format json
+          }
+      }
+      
+      # Exemple : app principale
+      app.example.com {
+          # Faire confiance aux IPs Cloudflare pour propager la vraie IP client
+          trusted_proxies static private_ranges
+      
+          # Header de sécurité — le client n'accède jamais à Caddy directement
+          header {
+              # Bloquer tout accès qui ne passe pas par Cloudflare
+              # (optionnel si cloudflared est la seule entrée)
+              X-Frame-Options "SAMEORIGIN"
+              X-Content-Type-Options "nosniff"
+              Referrer-Policy "strict-origin-when-cross-origin"
+              -Server
+          }
+      
+          reverse_proxy localhost:3000 {
+              # Transmettre la vraie IP du visiteur
+              header_up X-Real-IP {http.request.header.CF-Connecting-IP}
+              header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+              header_up Host {host}
+          }
+      }
+      
+      # Exemple : API sur sous-domaine séparé
+      api.example.com {
+          trusted_proxies static private_ranges
+      
+          reverse_proxy localhost:8080 {
+              header_up X-Real-IP {http.request.header.CF-Connecting-IP}
+              header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+          }
+      }
+
+
+cmds: [ 
+  "usermod -aG docker user",
+  "mkdir -p /home/user/proxy",
+  "chown -R user:user /home/user/proxy",
+  "mv /tmp/Caddyfile /home/user/proxy",
+  "chown user:user /home/user/proxy/Caddyfile",
+  "chown -R user:user /home/user",
+  "sudo -H -u user bash -c 'cd /home/user; docker compose up -d'"
+]
+
+cloudinit_templates:
+  user_data_path: "cloud-init/user_data_hostname"
+
+deploy: true

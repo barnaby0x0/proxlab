@@ -1,0 +1,44 @@
+---
+id: "caauth"
+vm_id: 101
+metadata:
+  type: vm
+replicas: 1
+template_id: "1000"
+hostname: "caauth"
+cpu_cores: 1
+memory:
+  floating: 256
+  dedicated: 312
+disks:
+  disk0+:
+    size: 10
+vm_tags: ["caauth","alpine", "terraform", "networking", "docker"]
+template_tag: "caauth"
+target_node: "${proxmox_node}"
+target_node_domain: ""
+dns_servers: ["10.1.0.51", "1.1.1.1"]
+
+network_devices:
+  eth0:
+    bridge: "vnet01"
+    addresses: "10.1.0.11/24"
+    gateway4: "10.1.0.1"
+    firewall: false
+    dhcp: false                  
+
+cmds: [
+  "usermod -aG docker user",
+  "chown -R user:users /home/user",
+  "apk add bind bind-tools openssl vim",
+  "mkdir -p /root/certs-test/html",
+  "mkdir -p /root/certs-test/healthcheck",
+  "echo \"<h1>Service test opérationnel sur test.lab.internal</h1>\" > /root/certs-test/html/index.html",
+  "mv /tmp/openssl.cnf /etc/pki/CA/openssl.cnf",
+  "mv /tmp/Caddyfile /root/certs-test/Caddyfile",
+  "mv /tmp/docker-compose.yml /root/certs-test/docker-compose.yml",
+  "mkdir -p /etc/pki/CA/private /etc/pki/CA/certs /etc/pki/CA/newcerts",
+  "chmod 700 /etc/pki/CA/private",
+  "echo 1000 > /etc/pki/CA/serial",
+  "touch /etc/pki/CA/index.txt",
+]

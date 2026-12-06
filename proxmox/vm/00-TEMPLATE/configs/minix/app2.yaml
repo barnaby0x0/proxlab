@@ -1,0 +1,13 @@
+---
+id: "app2"
+vm_id: 30002
+replicas: 1
+hostname: "app2"
+vm_tags: ["app2", "terraform"]
+network_devices:
+  eth0:
+    bridge: "vnet01"
+    addresses: "10.1.0.52/24"
+
+deploy: false
+

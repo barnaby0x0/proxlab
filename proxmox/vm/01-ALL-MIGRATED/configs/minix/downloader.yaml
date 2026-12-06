@@ -1,0 +1,65 @@
+---
+id: "downloader"
+vm_id: 131
+replicas-: null
+template_id: "1000"
+hostname: "downloader"
+cpu_cores: 8
+cpu_sockets: 1
+memory:
+  floating: 1024
+  dedicated: 4096
+disks:
+  disk0+:
+    size: 100
+vm_tags: ["downloader", "docker", "terraform"]
+dns_servers: ["10.1.0.51", "8.8.8.8"]
+network_devices:
+  eth0:
+    bridge: "vnet01"
+    addresses: "10.1.0.21/24"
+    gateway4: "10.1.0.1"
+started: false
+files:
+  # - path: "/etc/docker/daemon.json"
+  #   permissions: "0600"
+  #   content: |
+  #     {
+  #       "insecure-registries": [
+  #         "10.0.0.250:5000"
+  #       ],
+  #       "registry-mirrors": ["http://10.0.0.250:5001"]
+  #     }
+
+  - path: "/home/user/links.txt"
+    permissions: "0755"
+    content: |
+      https://mamot.fr/@YggTorrent
+      http://localhost:9091/transmission/web/
+      https://www.myip.com/
+
+cmds: [
+  "usermod -aG docker user",
+  "apk info ca-certificates || apk add ca-certificates",
+  "wget http://${http_server_url}/files/proxlab-ca.crt -P /usr/share/ca-certificates/",
+  "echo \"proxlab-ca.crt\" | tee -a /etc/ca-certificates.conf",
+  "update-ca-certificates",
+  "mkdir -p /etc/docker",
+  "mkdir /home/user/downloader",
+  "cd /home/user/downloader; wget http://${http_server_url}/files/downloader/docker-compose.yaml",
+  "/home/user/downloader; wget http://${http_server_url}/files/downloader/.env",
+  "mkdir -p /home/user/containers/downloader/transmission/downloads",
+  "mkdir -p /home/user/.secret/vpn/wg_confs",
+  "mkdir -p /home/user/containers/downloader/firefox/Downloads/new",
+  "mkdir -p /home/user/containers/downloader/desktop/home/user/Downloads",
+  "mkdir -p /home/user/containers/downloader/desktop/home/user/.mozilla",
+  "mkdir -p /home/user/containers/downloader/transmission/downloads/complete",
+  "chown -R user:user /home/user/downloader",
+  "chown -R user:user /home/user/containers",
+  "chown -R user:user /home/user/.secret",
+  "service docker restart",
+  "chown -R user:user /home/user/" # TODO: understand why I have to do that
+  #"su -l user -c \"cd /home/user/downloader && docker compose up -d\""
+]
+
+deploy: true

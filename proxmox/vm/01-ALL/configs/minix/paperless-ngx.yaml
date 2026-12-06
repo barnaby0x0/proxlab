@@ -1,0 +1,158 @@
+---
+id: "paperless"
+vm_id: 133
+metadata:
+  type: vm
+template_id: "1000"
+hostname: "paperless"
+domain: "net.local"
+cpu_type: "x86-64-v2-AES"
+cpu_cores: 2
+cpu_sockets: 1
+memory:
+  floating: 512
+  dedicated: 2048
+vm_user: "sysadmin"
+disks:
+  disk0:
+    interface: "virtio0"
+    storage: "local-lvm"
+    size: 20
+    iothread: true
+    discard: "ignore"
+  # disk1:
+  #   interface: "virtio1"
+  #   storage: "rpi"
+  #   size: 100
+  #   iothread: true
+  #   discard: "ignore"    
+vm_tags: ["paperless", "docker", "terraform"]
+template_tag: "registry"
+started: true
+onboot: true
+target_node: "${proxmox_node}"
+target_node_domain: ""
+dns_servers: ["8.8.8.8", "8.8.4.4"]
+network_devices:
+  eth0:
+    bridge: "vnet01"
+    addresses: "10.1.0.55/24"
+    gateway4: "10.1.0.1"
+    routes:
+      - to: "default"
+        via: "10.1.0.1"
+        metric: "10"            
+users:
+  - name: "user"
+    password: "$6$tGz.h5alKsD5IOP2$yfQ1RTnXjdLnmCQxFG70Jf3d24YAb8Bsb/qZ/iW0aokkahPQ8qlRhgC2ZpVYkcK.CQh579k3IF3f2LTDAMsKH/"
+    groups: "[adm, sudo]"
+    lock_passwd: "false"
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    shell: "/bin/bash"
+    ssh_authorized_keys: "\n      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1oFq0GYt8j7vg2nNAJNzwBtqrdOUDp8CMQwLRiz4Vz user@ull"
+
+files:
+  - path: "/home/user/.env"
+    permissions: "0600"
+    content: |
+      COMPOSE_PROJECT_NAME=paperless
+
+  - path: "/home/user/docker-compose.env"
+    permissions: "0600"
+    content: |
+      ###############################################################################
+      # Paperless-ngx settings                                                      #
+      ###############################################################################
+      
+      # See http://docs.paperless-ngx.com/configuration/ for all available options.
+      
+      # The UID and GID of the user used to run paperless in the container. Set this
+      # to your UID and GID on the host so that you have write access to the
+      # consumption directory.
+      USERMAP_UID=1000
+      USERMAP_GID=1000
+      
+      # See the documentation linked above for all options. A few commonly adjusted settings
+      # are provided below.
+      
+      # This is required if you will be exposing Paperless-ngx on a public domain
+      # (if doing so please consider security measures such as reverse proxy)
+      PAPERLESS_URL=https://paperless.internal
+      
+      # Adjust this key if you plan to make paperless available publicly. It should
+      # be a very long sequence of random characters. You don't need to remember it.
+      #PAPERLESS_SECRET_KEY=change-me
+      
+      # Use this variable to set a timezone for the Paperless Docker containers. Defaults to UTC.
+      PAPERLESS_TIME_ZONE=Europe/Zurich
+      
+      # The default language to use for OCR. Set this to the language most of your
+      # documents are written in.
+      PAPERLESS_OCR_LANGUAGE=frm
+      
+      # Additional languages to install for text recognition, separated by a whitespace.
+      # Note that this is different from PAPERLESS_OCR_LANGUAGE (default=eng), which defines
+      # the language used for OCR.
+      # The container installs English, German, Italian, Spanish and French by default.
+      # See https://packages.debian.org/search?keywords=tesseract-ocr-&searchon=names
+      # for available languages.
+      PAPERLESS_OCR_LANGUAGES=tur frm
+      PAPERLESS_CONSUMPTION_DIR=/opt/paperless/consume
+      PAPERLESS_DATA_DIR=/opt/paperless/data
+      PAPERLESS_MEDIA_ROOT=/opt/paperless/media
+
+  - path: "/home/user/docker-compose.yaml"
+    permissions: "0600"
+    content: |
+      services:
+        broker:
+          image: docker.io/library/redis:8
+          restart: unless-stopped
+          volumes:
+            - redisdata:/data
+        db:
+          image: docker.io/library/postgres:18
+          restart: unless-stopped
+          volumes:
+            - pgdata:/var/lib/postgresql
+          environment:
+            POSTGRES_DB: paperless
+            POSTGRES_USER: paperless
+            POSTGRES_PASSWORD: paperless
+        webserver:
+          image: ghcr.io/paperless-ngx/paperless-ngx:latest
+          restart: unless-stopped
+          depends_on:
+            - db
+            - broker
+          ports:
+            - "8000:8000"
+          volumes:
+            - paperless:/opt/paperless
+            # - data:/usr/src/paperless/data
+            # - media:/usr/src/paperless/media
+            - /home/user/export:/usr/src/paperless/export
+            # - ./consume:/usr/src/paperless/consume
+          env_file: docker-compose.env
+          environment:
+            PAPERLESS_REDIS: redis://broker:6379
+            PAPERLESS_DBHOST: db
+      volumes:
+        # data:
+        # media:
+        pgdata:
+        redisdata:
+        paperless:
+          external: true 
+cmds: [
+  "usermod -aG docker user",
+  "mkdir /home/user/export",
+  "chown -R user:users /home/user",
+  "docker volume create --driver local --opt type=nfs --opt o=addr=10.10.0.25,rw,nfsvers=4 --opt device=:/mnt/nfs/paperless paperless",
+  "su -l user -c \"cd /home/user && docker compose up -d\""
+]
+
+cloudinit_templates:
+  user_data_path: "cloud-init/user_data_hostname"
+
+deploy: true

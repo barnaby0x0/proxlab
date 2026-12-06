@@ -1,0 +1,36 @@
+---
+id: "technitium"
+vm_id: 953
+replicas-: null
+description: "Container managed by terraform: http server"
+tags: ["terraform", "technitium", "dns", "benchmark"]
+hostname: "technitium"
+cpu:
+  cores: 2
+memory:
+  dedicated: 256
+  swap: 64
+
+network_interfaces:
+  eth0+:
+    firewall: true
+ipv4_configs:
+  eth0:
+    address: "10.1.0.51/24"
+    gateway: "10.1.0.1"
+
+disks:
+  disk0+:
+    size: 8
+
+provision:
+  enable: true
+  connection:
+    interface: "eth0"
+  inline:
+    - |
+      apt update && apt install caddy vim jq curl gnupg sudo -y
+      curl -sSL https://download.technitium.com/dns/install.sh | bash
+
+deploy: true
+

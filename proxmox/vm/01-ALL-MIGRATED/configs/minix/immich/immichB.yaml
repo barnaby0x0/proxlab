@@ -1,0 +1,23 @@
+---
+id: "immichB"
+vm_id: 401
+hostname: "immichB"
+vm_tags+: ["b"]
+
+network_devices:
+  eth0+:
+    addresses: "10.1.0.111/24" 
+
+disks:
+ disk1:
+    speed:
+      iops_read: 800
+      iops_write: 800
+      iops_read_burstable: 1200
+      iops_write_burstable: 1200
+      read: 200
+      write: 200
+      read_burstable: 400
+      write_burstable: 400
+
+deploy: true

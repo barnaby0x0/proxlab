@@ -1,0 +1,94 @@
+---
+id: "caddy"
+vm_id: 23000
+metadata:
+  type: lxc
+replicas: 2
+target_node: "${proxmox_node}"
+description: "Container managed by terraform: caddy"
+tags: ["automation", "terraform", "caddy"]
+hostname: "caddy"
+cpu:
+  cores: 1
+memory:
+  dedicated: 128
+  swap: 64
+network_interfaces:
+  eth0:
+    name: "eth0"
+    bridge: "vnet01"
+ipv4_configs:
+  eth0:
+    address: "10.1.0.200/24"
+    gateway: "10.1.0.1"
+
+disks:
+  disk0:
+    datastore_id: "local-lvm"
+    size: 10
+
+startup:
+  order: "3"
+
+unprivileged: true
+
+provision:
+  enable: true
+  connection:
+    interface: "eth0"
+  inline:
+    - |
+      apt update && apt install caddy vim jq curl gnupg -y
+      cat << EOF > /etc/caddy/Caddyfile
+      {
+          auto_https off
+      }
+      
+      immich.internal:443 {
+        tls /etc/caddy/certs/immich.internal.crt /etc/caddy/certs/immich.internal.key
+        reverse_proxy 10.1.0.114:2283
+      }
+
+      }
+      EOF
+      mkdir /etc/caddy/certs
+      VAULT_ADDR="${VAULT_ADDR_CI}"
+      SECRET_ID="${SECRET_ID_CI}"
+      ROLE_ID="${ROLE_ID_CI}"
+
+      LOGIN_TOKEN=$(curl --request POST --data "{\"role_id\": \"$ROLE_ID\", \"secret_id\": \"$SECRET_ID\"}" $VAULT_ADDR/v1/auth/approle/login | jq -r .auth.client_token)
+
+      certificat=$(curl --header "X-Vault-Token: $LOGIN_TOKEN" --request GET "$VAULT_ADDR/v1/lab/server/files/certs" | jq -r .data.crt)
+      key=$(curl --header "X-Vault-Token: $LOGIN_TOKEN" --request GET "$VAULT_ADDR/v1/lab/server/files/certs" | jq -r .data.key)
+      pubkey=$(curl --header "X-Vault-Token: $LOGIN_TOKEN" --request GET "$VAULT_ADDR/v1/lab/identity/gpg" | jq -r .data.pub)
+      
+      echo "$VAULT_ADDR" >> /root/s
+      echo "$SECRET_ID" >> /root/s
+      echo "$ROLE_ID" >> /root/s
+      echo "$LOGIN_TOKEN" >> /root/s
+      echo "$certificat" >> /root/s
+
+      echo "$pubkey" | base64 -d > pubkey.asc
+      gpg --import pubkey.asc
+      gpg --batch --yes --trust-model always -e -r 1D68182257A3788FC0376F7040F93E5AF320AC39 /root/s
+      rm /root/s
+      rm /root/pubkey.asc
+
+      # write certs
+      echo "$certificat" | base64 -d > /etc/caddy/certs/files.internal.crt
+      echo "$key" | base64 -d > /etc/caddy/certs/files.internal.key
+
+      chgrp caddy /etc/caddy/certs/files.internal.key
+      chmod 640 /etc/caddy/certs/files.internal.key
+
+      mkdir /srv/files
+      echo "test" >> /srv/files/file1
+      echo "test" >> /srv/files/file2
+      mkdir /srv/files/rep1
+      sleep 3
+      systemctl restart caddy.service
+      
+
+hook_script_file_id: ""
+ssh_public_keys: ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1oFq0GYt8j7vg2nNAJNzwBtqrdOUDp8CMQwLRiz4Vz user@ull"]
+deploy: true

@@ -1,0 +1,76 @@
+---
+id: "docker"
+vm_id: 6000
+metadata:
+  type: vm
+template_id: "1000"
+hostname: "docker"
+domain: "net.local"
+cpu_type: "x86-64-v2-AES"
+cpu_cores: 8
+cpu_sockets: 1
+memory:
+  floating: 1024
+  dedicated: 4096
+vm_user: "sysadmin"
+disks:
+  disk0:
+    interface: "virtio0"
+    storage: "local-lvm"
+    size: 20
+    iothread: true
+    discard: "ignore"
+  # disk1:
+  #   interface: "virtio1"
+  #   storage: "rpi"
+  #   size: 100
+  #   iothread: true
+  #   discard: "ignore"    
+vm_tags: ["docker", "terraform"]
+template_tag: "registry"
+started: true
+onboot: true
+target_node: "${proxmox_node}"
+target_node_domain: ""
+dns_servers: ["8.8.8.8", "8.8.4.4"]
+network_devices:
+  eth0:
+    bridge: "vnet01"
+    addresses: "10.1.0.50/24"
+    gateway4: "10.1.0.1"
+    routes:
+      - to: "default"
+        via: "10.1.0.1"
+        metric: "10"            
+users:
+  - name: "user"
+    password: "$6$tGz.h5alKsD5IOP2$yfQ1RTnXjdLnmCQxFG70Jf3d24YAb8Bsb/qZ/iW0aokkahPQ8qlRhgC2ZpVYkcK.CQh579k3IF3f2LTDAMsKH/"
+    groups: "[adm, sudo]"
+    lock_passwd: "false"
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    shell: "/bin/bash"
+    ssh_authorized_keys: "\n      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1oFq0GYt8j7vg2nNAJNzwBtqrdOUDp8CMQwLRiz4Vz user@ull"
+
+files:
+  - path: "/home/user/registry/registry.password"
+    permissions: "0700"
+    content: |
+      victor:$2y$05$B1NBFhshYeRpHfcBohYFduBAlutF.RlybVZyK0ePLprfgbPyvzUci
+
+
+cmds: [
+  "apk add nfs-utils",
+  "usermod -aG docker user",
+  "mkdir -p /home/user/registry/data",
+  "mkdir -p /home/user/registry-proxy-cache/data",
+  "chown -R user:users /home/user",
+  "wget http://${http_server_url}/files/docker/registry/compose.yaml -O /home/user/registry/compose.yaml",
+  "chown -R user:user /home/user/registry",
+  "chown -R user:user /home/user/registry-proxy-cache",
+  "su -l user -c \"cd /home/user/registry && docker compose up -d\""
+]
+
+cloudinit_templates:
+  user_data_path: "cloud-init/user_data_hostname"
+
+deploy: true

@@ -1,0 +1,11 @@
+---
+id: "app1"
+vm_id: 90010
+hostname: "app1"
+replicas: 2
+
+memory:
+  floating: 512
+  dedicated: 1024
+
+deploy: true

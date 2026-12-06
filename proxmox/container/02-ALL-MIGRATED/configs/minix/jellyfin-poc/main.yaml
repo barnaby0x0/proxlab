@@ -1,0 +1,11 @@
+---
+id: "jellyfinlxctest"
+vm_id: 112
+description: "Container managed by terraform: jellyfinlxctest"
+hostname: "jellyfinlxctest"
+
+ipv4_configs:
+  eth0+:
+    address: "10.1.0.26/24"
+
+deploy: true

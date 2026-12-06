@@ -1,0 +1,12 @@
+---
+id: "immichA"
+vm_id: 400
+hostname: "immichA"
+vm_tags+: ["a"]
+
+network_devices:
+  eth0+:
+    addresses: "10.1.0.110/24" 
+
+
+deploy: false

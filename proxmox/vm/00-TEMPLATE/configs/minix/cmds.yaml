@@ -1,0 +1,5 @@
+cmds: [
+  "apk add vim",
+  "echo \"${http_server_url}\" > /home/user/log",
+  "echo \"${cloudflare_token}\" > /home/user/log",
+]

@@ -1,0 +1,112 @@
+---
+id: "cloudflare"
+vm_id: 9000
+metadata:
+  type: vm
+replicas: 1
+template_id: "1000"
+hostname: "cloudflare"
+domain: "net.local"
+cpu_type: "x86-64-v2-AES"
+cpu_cores: 1
+cpu_sockets: 1
+memory:
+  floating: 256
+  dedicated: 512
+vm_user: "sysadmin"
+disks:
+  disk0:
+    interface: "virtio0"
+    storage: "local-lvm"
+    size: 20
+    iothread: true
+    discard: "ignore"  
+vm_tags: ["vault","alpine", "terraform", "cloudflare", "docker"]
+template_tag: "cloudflare"
+started: true
+onboot: false
+target_node: "${proxmox_node}"
+target_node_domain: ""
+dns_servers: ["8.8.8.8", "8.8.4.4"]
+firewall_enabled: false
+fw_rules: [] 
+
+network_devices:
+  eth0:
+    bridge: "vnet01"
+    addresses: "10.1.0.119/24"
+    gateway4: "10.1.0.1"
+    firewall: true
+    dhcp: false
+    routes:
+      - to: "default"
+        via: "10.1.0.1"
+        metric: "1"
+users:
+  - name: "user"
+    password: "$6$tGz.h5alKsD5IOP2$yfQ1RTnXjdLnmCQxFG70Jf3d24YAb8Bsb/qZ/iW0aokkahPQ8qlRhgC2ZpVYkcK.CQh579k3IF3f2LTDAMsKH/"
+    groups: "[adm, sudo]"
+    lock_passwd: "false"
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    shell: "/bin/bash"
+    ssh_authorized_keys: "\n      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1oFq0GYt8j7vg2nNAJNzwBtqrdOUDp8CMQwLRiz4Vz user@ull"
+
+files:
+  - path: /tmp/Caddyfile
+    permissions: '0644'
+    owner: root:root  
+    content: |
+      http://proxlab.cc {
+        reverse_proxy 10.0.0.115:8000
+      }
+
+  - path: /home/user/docker-compose.yml
+    content: |
+      services:
+        cloudflared: 
+          image: cloudflare/cloudflared 
+          container_name: cloudflared
+          networks:
+            - caddy
+          restart: unless-stopped
+          command: tunnel --no-autoupdate run --token "${cloudfare_token}"
+
+        caddy:
+          image: caddy:alpine
+          container_name: caddy
+          networks:
+            - caddy
+          volumes:
+            - ./Caddyfile:/etc/caddy/Caddyfile
+            - caddy_data:/data
+            - caddy_config:/config
+          restart: unless-stopped
+      
+      volumes:
+        caddy_data:
+        caddy_config:
+
+      networks:
+        caddy:
+          name: caddy
+          ipam:
+            driver: default
+            config:
+              - subnet: 172.18.0.0/24          
+      
+    permissions: '0644'
+    owner: root:root
+
+cmds: [
+  "apk add vim",
+  "usermod -aG docker user",
+  "mv /tmp/Caddyfile /home/user/Caddyfile",
+  "chown -R user:user /home/user",
+  "sudo -H -u user bash -c 'cd /home/user; docker compose up -d'"
+  # "docker run -d cloudflare/cloudflared:latest tunnel --no-autoupdate run --token ${cloudfare_token}"
+]
+
+cloudinit_templates:
+  user_data_path: "cloud-init/user_data_hostname"
+
+deploy: true

@@ -1,0 +1,29 @@
+---
+id: "caauth"
+vm_id: 101
+metadata:
+  type: vm
+replicas: 1
+template_id: "1000"
+hostname: "caauth"
+cpu_cores: 1
+memory:
+  floating: 256
+  dedicated: 312
+disks:
+  disk0+:
+    size: 10
+vm_tags: ["caauth","alpine", "terraform", "networking", "docker"]
+template_tag: "caauth"
+target_node: "${proxmox_node}"
+target_node_domain: ""
+dns_servers: ["10.1.0.51", "1.1.1.1"]
+
+network_devices:
+  eth0:
+    bridge: "vnet01"
+    addresses: "10.1.0.11/24"
+    gateway4: "10.1.0.1"
+    firewall: false
+    dhcp: false                  
+

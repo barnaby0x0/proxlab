@@ -1,0 +1,88 @@
+---
+id: "runner_nixos"
+vm_id: 320
+metadata:
+  type: vm
+template_id: "1020"
+hostname: "runner-nixos"
+domain: "net.local"
+cpu_type: "x86-64-v2-AES"
+cpu_cores: 4
+cpu_sockets: 1
+memory:
+  floating: 0
+  dedicated: 4096
+vm_user: "sysadmin"
+bios: "ovmf"
+startup:
+  order: "1"
+boot_order:
+  - "virtio0"
+disks:
+  disk0:
+    interface: "virtio0"
+    storage: "local-lvm"
+    size: 25
+    iothread: true
+    discard: "ignore"    
+efi_disk:
+  datastore_id: "local-lvm"
+  file_format: "raw"
+  type: "4m"
+  pre_enrolled_keys: false   
+vm_tags: ["runner", "gitlab", "nixos", "terraform", "automation"]
+template_tag: "router"
+started: ${started}
+onboot: false
+target_node: "pve"
+target_node_domain: ""
+dns_servers: ["8.8.8.8", "8.8.4.4"]
+firewall_enabled: false
+# secgroups:
+#   - security_group: "gitlab-runners"
+#     comment: "From security group"
+#     iface: "net0"
+# fw_rules:
+#   - type: "in"
+#     action: "ACCEPT"
+#     comment: "Allow SSH From nixos installer"
+#     source: "10.0.0.12"
+#     dport: "22"
+#     proto: "tcp"
+#     log: "info"
+#     enabled: true    
+network_devices:
+  ens18:
+    bridge: "vnet01"
+    addresses: "10.0.0.23/24"
+    gateway4: "10.0.0.1"
+    firewall: false
+    routes:
+      - to: "0.0.0.0/0"
+        via: "10.0.0.1"
+        metric: "1"          
+# users:
+#   - name: "user"
+#     password: "$6$tGz.h5alKsD5IOP2$yfQ1RTnXjdLnmCQxFG70Jf3d24YAb8Bsb/qZ/iW0aokkahPQ8qlRhgC2ZpVYkcK.CQh579k3IF3f2LTDAMsKH/"
+#     groups: "[adm, sudo]"
+#     lock_passwd: "false"
+#     sudo: "ALL=(ALL) NOPASSWD:ALL"
+#     shell: "/bin/bash"
+#     ssh_authorized_keys: "\n      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1oFq0GYt8j7vg2nNAJNzwBtqrdOUDp8CMQwLRiz4Vz user@ull"
+users: []
+
+files:
+  - path: "/home/user/.secrets/ci-env-auth"
+    permissions: "0600"
+    owner: "user:users"
+    content: |
+      CI_SERVER_URL=https://gitlab.com
+      CI_SERVER_TOKEN=${gitlab_nixos_token}
+
+cmds:
+  - "echo Hello > /tmp/test"
+  # - "nix-channel --add https://nixos.org/channels/nixpkgs-unstable nixpkgs"
+  # - "nix-channel --update nixpkgs"
+  - "/run/current-system/sw/bin/docker --version"
+
+deploy: ${deploy}

@@ -1,0 +1,55 @@
+---
+id: "influxdb3"
+vm_id: 910
+index: 0
+metadata:
+  type: lxc
+target_node: "${proxmox_node}"
+description: "Container managed by terraform: http server"
+tags: ["automation", "terraform", "influxdb3"]
+hostname: "influxdb3"
+cpu:
+  cores: 2
+memory:
+  dedicated: 1024
+  swap: 64
+network_interfaces:
+  eth0:
+    name: "eth0"
+    bridge: "vnet01"
+ipv4_configs:
+  eth0:
+    address: "10.1.0.98/24"
+    gateway: "10.1.0.1"
+
+disks:
+  disk0:
+    datastore_id: "local-lvm"
+    size: 20
+
+startup:
+  order: "3"
+
+unprivileged: true
+
+provision:
+  enable: true
+  connection:
+    interface: "eth0"
+  inline:
+    - |
+      apt update && apt install vim jq curl gnupg -y
+      curl --silent --location -O https://repos.influxdata.com/influxdata-archive.key
+      gpg --show-keys --with-fingerprint --with-colons ./influxdata-archive.key 2>&1 \
+      | grep -q '^fpr:\+24C975CBA61A024EE1B631787C3D57159FC2F927:$' \
+      && cat influxdata-archive.key \
+      | gpg --dearmor \
+      | sudo tee /usr/share/keyrings/influxdata-archive.gpg > /dev/null \
+      && echo 'deb [signed-by=/usr/share/keyrings/influxdata-archive.gpg] https://repos.influxdata.com/debian stable main' \
+      | sudo tee /etc/apt/sources.list.d/influxdata.list
+      sudo apt-get update && sudo apt-get install -y influxdb3-core      
+      
+
+hook_script_file_id: ""
+ssh_public_keys: ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1oFq0GYt8j7vg2nNAJNzwBtqrdOUDp8CMQwLRiz4Vz user@ull"]
+deploy: true

@@ -1,0 +1,44 @@
+---
+id: "template"
+vm_id: 5000
+index: 0
+target_node: "${proxmox_node}"
+description: "Container managed by terraform: template"
+tags: ["automation", "terraform", "template"]
+hostname: "template"
+cpu:
+  cores: 1
+memory:
+  dedicated: 2048
+  swap: 1024
+network_interfaces:
+  eth0:
+    name: "eth0"
+    bridge: "vnet01"
+ipv4_configs:
+  eth0:
+    address: "10.1.0.99/24"
+    gateway: "10.1.0.1"
+
+disks:
+  disk0:
+    datastore_id: "local-lvm"
+    size: 10
+
+startup:
+  order: "3"
+
+unprivileged: true
+
+provision:
+  enable: true
+  connection:
+    interface: "eth0"
+  inline:
+    - |
+      apt update
+      
+
+hook_script_file_id: ""
+ssh_public_keys: ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1oFq0GYt8j7vg2nNAJNzwBtqrdOUDp8CMQwLRiz4Vz user@ull"]
+deploy: true

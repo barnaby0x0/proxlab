@@ -1,0 +1,8 @@
+cmds+: [
+  "mkdir -p /home/user/forgejo/data",
+  "wget http://${http_server_url}/files/forgejo/compose.yaml -O /home/user/forgejo/compose.yaml",
+  "chown -R user:users /home/user",
+  "su -l user -c \"cd /home/user/forgejo && docker compose up -d\""
+]
+
+vm_tags+: ["forgejo"]

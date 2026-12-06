@@ -1,0 +1,23 @@
+# en faire une liste
+fw_alias:
+  enabled: true
+  cidr: "10.1.0.68/24"
+fw_options:
+  enabled: true
+fw_rules:
+  # - type: "in"
+  #   action: "ACCEPT"
+  #   comment: "Allow from caddy"
+  #   source: "+caddy-proxy"
+  #   dport: "5380"
+  #   proto: "tcp"
+  #   log: "nolog"
+  #   enabled: true          
+  - type: "in"
+    action: "ACCEPT"
+    comment: "Allow SSH from management"
+    source: "+management"
+    dport: "22"
+    proto: "tcp"
+    log: "nolog"
+    enabled: true   

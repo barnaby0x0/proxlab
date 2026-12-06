@@ -1,0 +1,44 @@
+---
+id: "http_server"
+index: 0
+replicas: 1
+vm_id: 920
+metadata:
+  type: lxc
+target_node: "${proxmox_node}"
+description: "Container managed by terraform: http server"
+tags: ["automation", "terraform", "http_server"]
+hostname: "http-server"
+fw_options:
+  enabled: false
+# secgroups:
+#   - security_group: "pubendpoint"
+#     comment: "From security group"
+#     iface: "net0"  
+cpu:
+  cores: 1
+memory:
+  dedicated: 128
+network_interfaces:
+  eth0:
+    name: "eth0"
+    bridge: "vmbr0"
+    firewall: false
+ipv4_configs:
+  eth0:
+    address: "10.10.0.31/24"
+    gateway: "10.10.0.1"
+
+disks:
+  disk0:
+    datastore_id: "local-lvm"
+    size: 20
+
+startup:
+  order: "3"
+
+unprivileged: true
+
+hook_script_file_id: ""
+ssh_public_keys: ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1oFq0GYt8j7vg2nNAJNzwBtqrdOUDp8CMQwLRiz4Vz user@ull"]
+deploy: true

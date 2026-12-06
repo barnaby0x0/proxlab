@@ -1,0 +1,56 @@
+---
+id: "keycloakint"
+vm_id: 9002
+index: 0
+metadata:
+  type: lxc
+target_node: "${proxmox_node}"
+description: "Container managed by terraform: keycloak internal"
+tags: ["terraform", "keycloakint", "auth"]
+hostname: "keycloakint"
+cpu:
+  cores: 2
+memory:
+  dedicated: 768
+  swap: 64
+network_interfaces:
+  eth0:
+    name: "eth0"
+    bridge: "vnet01"
+ipv4_configs:
+  eth0:
+    address: "10.1.0.245/24"
+    gateway: "10.1.0.1"
+dns:
+  servers:
+    - 10.1.0.51
+    - 1.1.1.1
+disks:
+  disk0:
+    datastore_id: "local-lvm"
+    size: 15
+
+startup:
+  order: "3"
+
+unprivileged: true
+
+provision:
+  enable: true
+  connection:
+    interface: "eth0"
+  inline:
+    - |
+      echo ""
+      export http_server_url=${http_server_url}
+      apt-get update && apt-get install -y --no-install-recommends ca-certificates curl gnupg vim
+      export KC_HOSTNAME="kc.proxlab.internal"
+      curl -fsSL http://${http_server_url}/files/scripts/install/keycloak/install.sh | bash  
+      wget http://${http_server_url}/files/scripts/install/keycloak/proxlab-keycloak-theme.zip -O /opt/keycloak/themes/proxlab-keycloak-theme.zip
+      (cd /opt/keycloak/themes; unzip proxlab-keycloak-theme.zip && rm proxlab-keycloak-theme.zip)
+      sleep 3
+      systemctl restart keycloak
+
+hook_script_file_id: ""
+ssh_public_keys: ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1oFq0GYt8j7vg2nNAJNzwBtqrdOUDp8CMQwLRiz4Vz user@ull"]
+deploy: true

@@ -1,0 +1,12 @@
+cmds+: [
+  "apk add curl jq",
+  "export VAULT_ADDR=\"${VAULT_ADDR_CI}\"",
+  "export SECRET_ID=\"${SECRET_ID_CI}\"",
+  "export ROLE_ID=\"${ROLE_ID_CI}\"",
+  "export HTTP_SERVER_URL=\"${http_server_url}\"",
+  "chown -R user:users /home/user",
+  "sudo -E -u user bash -c 'wget http://$${HTTP_SERVER_URL}/files/docker/portainer/certs.sh -O - | bash'",
+  "sudo -E -u user bash -c 'wget http://$${HTTP_SERVER_URL}/files/docker/portainer/install.sh -O - | bash'",
+]
+
+vm_tags+: ["portainer"]

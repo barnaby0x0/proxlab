@@ -1,0 +1,159 @@
+---
+zones:
+  - id: "zone01"
+    ipam: "pve"
+    dhcp: "dnsmasq"
+  - id: "dmz"
+    ipam: "pve"
+    dhcp: "dnsmasq"
+
+vnets:
+  - id: "vnet01"
+    zone: "zone01"
+  - id: "public01"
+    zone: "dmz"    
+
+subnets:
+  - cidr: "10.1.0.0/24"
+    vnet: "vnet01"
+    gateway: "10.1.0.1"
+    snat: true
+    dhcp_range:
+      start_address: "10.1.0.129"
+      end_address: "10.1.0.190"
+  - cidr: "172.16.0.0/24"
+    vnet: "public01"
+    gateway: "172.16.0.1"
+    snat: true
+    dhcp_range:
+      start_address: "172.16.0.129"
+      end_address: "172.16.0.190"
+
+cluster_secgroups:
+  - name: "gitlab-runners"
+    comment: "Managed by Terraform"
+    rules:
+      - type: "out"
+        enabled: true
+        action: "ACCEPT"
+        comment: "Accept pve node"
+        dest: "192.168.1.100/32"
+        log: "nolog"
+      - type: "out"
+        action: "DROP"
+        comment: "Block all local network"
+        dest: "192.168.1.0/24"
+        log: "nolog"
+      - type: "out"
+        action: "ACCEPT"
+        comment: "Allow all external"
+        log: "nolog"
+      # - type: "in"
+      #   action: "ACCEPT"
+      #   macro: "SSH"
+      #   comment: "Allow ssh from rpi router"
+      #   source: "router-rpi"
+      #   log: "nolog"
+
+  - name: "pubendpoint"
+    rules:
+      - type: "in"
+        action: "ACCEPT"
+        comment: "Allow from management"
+        source: "+management"
+        dport: "22"
+        proto: "tcp"
+        log: "nolog"
+        enabled: true
+      - type: "out"
+        action: "ACCEPT"
+        comment: "Allow to dns"
+        dest: "10.1.0.51"
+        dport: "53"
+        proto: "udp"
+        log: "nolog"
+        enabled: true      
+      - type: "out"
+        action: "ACCEPT"
+        comment: "Allow to internal caddy"
+        dest: "10.1.0.100"
+        proto: "tcp"
+        dport: "443"
+        log: "nolog"
+        enabled: true   
+      - type: "out"
+        action: "ACCEPT"
+        comment: "Allow to kc"
+        dest: "172.16.0.20"
+        dport: "8080"
+        proto: "tcp"
+        log: "nolog"
+        enabled: true     
+      - type: "out"
+        action: "ACCEPT"
+        comment: "Allow to cloudflare"
+        dest: "+cloudflare"
+        log: "nolog"
+        enabled: true     
+      - type: "out"
+        action: "ACCEPT"
+        comment: "Allow to ubuntu"
+        dest: "+ubuntu"
+        log: "nolog"
+        enabled: true    
+      - type: "out"
+        action: "ACCEPT"
+        comment: "Allow to files server"
+        dest: "files_server"
+        dport: "8080"
+        proto: "tcp"
+        log: "nolog"
+        enabled: true
+
+aliases:
+  - name: "grafana"
+    cidr: "10.1.0.40"
+    comment: "Grafana"
+    #node_name: optional(string)
+    #vm_id: optional(string)
+    #container_id: optional(string)
+  - name: "kuma"
+    cidr: "10.1.0.16"
+    comment: "Kuma"
+  - name: "files_server"
+    cidr: "10.10.0.31"
+    comment: "Runs on port 8080"
+
+ipsets:
+  - name: "cloudflare"
+    cidrs:
+      - name: "173.245.48.0/20"
+      - name: "103.21.244.0/22"
+      - name: "103.22.200.0/22"
+      - name: "103.31.4.0/22"
+      - name: "141.101.64.0/18"
+      - name: "108.162.192.0/18"
+      - name: "190.93.240.0/20"
+      - name: "188.114.96.0/20"
+      - name: "197.234.240.0/22"
+      - name: "198.41.128.0/17"
+      - name: "162.158.0.0/15"
+      - name: "104.16.0.0/13"
+      - name: "104.24.0.0/14"
+      - name: "172.64.0.0/13"
+      - name: "131.0.72.0/22"
+
+  - name: "ubuntu"
+    cidrs:
+      - name: "104.18.0.118"
+      - name: "104.18.1.118"
+      - name: "185.125.190.81"
+      - name: "185.125.190.82"
+      - name: "185.125.190.83"
+      - name: "91.189.91.81"
+      - name: "91.189.91.82"
+      - name: "91.189.91.83"
+      - name: "91.189.92.22"
+      - name: "91.189.92.23"
+      - name: "91.189.92.24"
+

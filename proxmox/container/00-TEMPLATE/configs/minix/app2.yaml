@@ -1,0 +1,18 @@
+---
+id: "app2"
+vm_id: 90020
+hostname: "app2"
+replicas: 1
+
+ipv4_configs:
+  eth0:
+    address: "10.1.0.248/24"
+
+memory:
+  floating: 512
+  dedicated: 1024
+
+cpu:
+  cores: 2
+
+deploy: true

@@ -1,0 +1,8 @@
+provision:
+  inline:
+    - |
+      #!/bin/bash
+      echo "RUN TEMPLATE" > log
+      export VAULT_ADDR="${VAULT_ADDR_CI}"
+      export SECRET_ID="${SECRET_ID_CI}"
+      export ROLE_ID="${ROLE_ID_CI}"

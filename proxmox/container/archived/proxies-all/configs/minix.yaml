@@ -1,0 +1,237 @@
+---
+id: "keepalived"
+vm_id: 10000
+metadata:
+  type: lxc
+index: 0
+replicas: 3
+target_node: "${proxmox_node}"
+description: "Container managed by terraform: keepalived"
+tags: ["terraform", "keepalived", "testing"]
+hostname: "keepalived"
+cpu:
+  cores: 1
+memory:
+  dedicated: 128
+  swap: 64
+network_interfaces:
+  eth0:
+    name: "eth0"
+    bridge: "vnet01"
+ipv4_configs:
+  eth0:
+    address: "10.1.0.210/24"
+    gateway: "10.1.0.1"
+
+disks:
+  disk0:
+    datastore_id: "local-lvm"
+    size: 10
+
+startup:
+  order: "3"
+
+unprivileged: true
+
+provision:
+  enable: true
+  connection:
+    interface: "eth0"
+  inline:
+    - |
+      #!/bin/bash
+      echo "$((__INDEX__+10))" > /root/magic_number
+      echo "__REPLICA__" >> /root/magic_number
+      declare -A keepalived_data
+      keepalived_data["0"]="100 MASTER"
+      keepalived_data["1"]="95 BACKUP"
+      keepalived_data["2"]="90 BACKUP"
+      # keepalived_data["3"]="85 BACKUP"
+      # keepalived_data["4"]="80 BACKUP"
+
+      idx="__INDEX__"
+
+      valeurs=( $${keepalived_data["$${idx}"]} )
+      # for val in "$${valeurs[@]}"; do
+      #   echo "Valeur : $val" >> /root/s
+      # done
+
+      # Accès direct
+      priority="$${valeurs[0]}"
+      role="$${valeurs[1]}"
+
+      echo "idx : $idx" >> /root/s
+      echo "Premier : $priority" >> /root/s
+      echo "Second  : $role" >> /root/s
+
+      apt update && apt install caddy vim jq curl gnupg keepalived -y
+      cat << EOF > /etc/caddy/Caddyfile
+      {
+          auto_https off
+      }
+      
+      files.internal:443 {
+          tls /etc/caddy/certs/files.internal.crt /etc/caddy/certs/files.internal.key
+          root * /srv/files
+          file_server browse
+      }
+      immich.internal:443 {
+        tls /etc/caddy/certs/immich.internal.crt /etc/caddy/certs/immich.internal.key
+        reverse_proxy 10.1.0.114:2283
+      }
+      :2283 {
+        reverse_proxy 10.1.0.114:2283
+      }      
+      :8080 {
+        root * /srv/files/pihole
+        file_server browse
+      }        
+      jellyfin.internal:443 {
+        tls /etc/caddy/certs/jellyfin.internal.crt /etc/caddy/certs/jellyfin.internal.key
+        reverse_proxy 10.1.0.24:8096
+      }
+      registry.internal:443 {
+        tls /etc/caddy/certs/registry.internal.crt /etc/caddy/certs/registry.internal.key
+        reverse_proxy 10.1.0.250:5000
+      }     
+      downloader.internal:443 {
+        tls /etc/caddy/certs/downloader.internal.crt /etc/caddy/certs/downloader.internal.key
+        reverse_proxy 10.1.0.21:8080
+      }    
+      vault.internal:443 {
+        tls /etc/caddy/certs/vault.internal.crt /etc/caddy/certs/vault.internal.key
+        reverse_proxy 10.1.0.113:8200
+      }    
+      portainer.internal:443 {
+        tls /etc/caddy/certs/portainer.internal.crt /etc/caddy/certs/portainer.internal.key
+        reverse_proxy https://10.1.0.150:9443 {
+          transport http {
+            tls_insecure_skip_verify
+          }
+        }
+      }
+
+      EOF
+      mkdir /etc/caddy/certs
+      VAULT_ADDR="${VAULT_ADDR_CI}"
+      SECRET_ID="${SECRET_ID_CI}"
+      ROLE_ID="${ROLE_ID_CI}"
+
+      LOGIN_TOKEN=$(curl --request POST --data "{\"role_id\": \"$ROLE_ID\", \"secret_id\": \"$SECRET_ID\"}" $VAULT_ADDR/v1/auth/approle/login | jq -r .auth.client_token)
+
+      files_crt=$(curl --header "X-Vault-Token: $LOGIN_TOKEN" --request GET "$VAULT_ADDR/v1/lab/server/files/certs" | jq -r .data.crt)
+      files_key=$(curl --header "X-Vault-Token: $LOGIN_TOKEN" --request GET "$VAULT_ADDR/v1/lab/server/files/certs" | jq -r .data.key)
+
+      immich_crt=$(curl --header "X-Vault-Token: $LOGIN_TOKEN" --request GET "$VAULT_ADDR/v1/lab/server/immich/certs" | jq -r .data.crt)
+      immich_key=$(curl --header "X-Vault-Token: $LOGIN_TOKEN" --request GET "$VAULT_ADDR/v1/lab/server/immich/certs" | jq -r .data.key)
+
+      jellyfin_crt=$(curl --header "X-Vault-Token: $LOGIN_TOKEN" --request GET "$VAULT_ADDR/v1/lab/server/jellyfin/certs" | jq -r .data.crt)
+      jellyfin_key=$(curl --header "X-Vault-Token: $LOGIN_TOKEN" --request GET "$VAULT_ADDR/v1/lab/server/jellyfin/certs" | jq -r .data.key)
+
+      registry_crt=$(curl --header "X-Vault-Token: $LOGIN_TOKEN" --request GET "$VAULT_ADDR/v1/lab/server/registry/certs" | jq -r .data.crt)
+      registry_key=$(curl --header "X-Vault-Token: $LOGIN_TOKEN" --request GET "$VAULT_ADDR/v1/lab/server/registry/certs" | jq -r .data.key) 
+
+      downloader_crt=$(curl --header "X-Vault-Token: $LOGIN_TOKEN" --request GET "$VAULT_ADDR/v1/lab/server/downloader/certs" | jq -r .data.crt)
+      downloader_key=$(curl --header "X-Vault-Token: $LOGIN_TOKEN" --request GET "$VAULT_ADDR/v1/lab/server/downloader/certs" | jq -r .data.key)
+
+      vault_crt=$(curl --header "X-Vault-Token: $LOGIN_TOKEN" --request GET "$VAULT_ADDR/v1/lab/server/vault/certs" | jq -r .data.crt)
+      vault_key=$(curl --header "X-Vault-Token: $LOGIN_TOKEN" --request GET "$VAULT_ADDR/v1/lab/server/vault/certs" | jq -r .data.key)     
+
+      portainer_crt=$(curl --header "X-Vault-Token: $LOGIN_TOKEN" --request GET "$VAULT_ADDR/v1/lab/server/portainer/certs" | jq -r .data.crt)
+      portainer_key=$(curl --header "X-Vault-Token: $LOGIN_TOKEN" --request GET "$VAULT_ADDR/v1/lab/server/portainer/certs" | jq -r .data.key)               
+
+      pubkey=$(curl --header "X-Vault-Token: $LOGIN_TOKEN" --request GET "$VAULT_ADDR/v1/lab/identity/gpg" | jq -r .data.pub)
+      
+      echo "VAULT_ADDR : $VAULT_ADDR" >> /root/s
+      echo "SECRET_ID : $SECRET_ID" >> /root/s
+      echo "ROLE_ID : $ROLE_ID" >> /root/s
+      echo "LOGIN_TOKEN : $LOGIN_TOKEN" >> /root/s
+      echo "files_crt : $files_crt" >> /root/s
+      echo "immich_crt : $immich_crt" >> /root/s
+      echo "files_key : $files_key" >> /root/s
+      echo "immich_key : $immich_key" >> /root/s       
+
+      echo "$pubkey" | base64 -d > pubkey.asc
+      gpg --import pubkey.asc
+      gpg --batch --yes --trust-model always -e -r 1D68182257A3788FC0376F7040F93E5AF320AC39 /root/s
+      rm /root/s
+      rm /root/pubkey.asc
+
+      # write certs
+      echo "$files_crt" | base64 -d > /etc/caddy/certs/files.internal.crt
+      echo "$files_key" | base64 -d > /etc/caddy/certs/files.internal.key
+      echo "$immich_crt" | base64 -d > /etc/caddy/certs/immich.internal.crt
+      echo "$immich_key" | base64 -d > /etc/caddy/certs/immich.internal.key      
+      echo "$jellyfin_crt" | base64 -d > /etc/caddy/certs/jellyfin.internal.crt
+      echo "$jellyfin_key" | base64 -d > /etc/caddy/certs/jellyfin.internal.key     
+      echo "$registry_crt" | base64 -d > /etc/caddy/certs/registry.internal.crt
+      echo "$registry_key" | base64 -d > /etc/caddy/certs/registry.internal.key       
+      echo "$downloader_crt" | base64 -d > /etc/caddy/certs/downloader.internal.crt
+      echo "$downloader_key" | base64 -d > /etc/caddy/certs/downloader.internal.key      
+      echo "$vault_crt" | base64 -d > /etc/caddy/certs/vault.internal.crt
+      echo "$vault_key" | base64 -d > /etc/caddy/certs/vault.internal.key       
+      echo "$portainer_crt" | base64 -d > /etc/caddy/certs/portainer.internal.crt
+      echo "$portainer_key" | base64 -d > /etc/caddy/certs/portainer.internal.key           
+
+      chgrp caddy /etc/caddy/certs/files.internal.key
+      chmod 640 /etc/caddy/certs/files.internal.key
+      chgrp caddy /etc/caddy/certs/immich.internal.key
+      chmod 640 /etc/caddy/certs/immich.internal.key      
+      chgrp caddy /etc/caddy/certs/jellyfin.internal.key
+      chmod 640 /etc/caddy/certs/jellyfin.internal.key  
+      chgrp caddy /etc/caddy/certs/registry.internal.key
+      chmod 640 /etc/caddy/certs/registry.internal.key   
+      chgrp caddy /etc/caddy/certs/downloader.internal.key
+      chmod 640 /etc/caddy/certs/downloader.internal.key             
+      chgrp caddy /etc/caddy/certs/vault.internal.key
+      chmod 640 /etc/caddy/certs/vault.internal.key  
+      chgrp caddy /etc/caddy/certs/portainer.internal.key
+      chmod 640 /etc/caddy/certs/portainer.internal.key        
+
+      mkdir /srv/files
+      echo "test" >> /srv/files/file1
+      echo "test" >> /srv/files/file2
+      mkdir /srv/files/rep1
+      sleep 3
+      systemctl restart caddy.service
+      cat > /etc/keepalived/keepalived.conf << EOF
+      global_defs {
+          script_user root
+          enable_script_security
+      }
+      
+      vrrp_script chk_caddy {
+          script "/usr/bin/systemctl is-active --quiet caddy"
+          interval 2
+          weight -20
+      }
+      
+      vrrp_instance VI_1 {
+          state $role
+          interface eth0
+          virtual_router_id 51
+          priority $priority
+          advert_int 1
+      
+          authentication {
+              auth_type PASS
+              auth_pass motdepasse
+          }
+      
+          virtual_ipaddress {
+              10.1.0.100/24
+          }
+      
+          track_script {
+              chk_caddy
+          }
+      }
+      EOF
+
+      sleep 5;sudo systemctl start keepalived
+      journalctl -u keepalived.service --no-pager > /root/keepalived.log
+
+
+hook_script_file_id: ""
+ssh_public_keys: ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1oFq0GYt8j7vg2nNAJNzwBtqrdOUDp8CMQwLRiz4Vz user@ull"]
+deploy: true

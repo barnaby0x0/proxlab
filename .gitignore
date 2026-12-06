@@ -1,0 +1,21 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan*
+*.tfplan
+crash.log
+.direnv/
+.vault-token
+
+# tfvars : uniquement ceux des répertoires envs/
+*.tfvars
+*.tfvars.json
+!**/envs/**/*.tfvars
+
+# env : correspondances Vault uniquement dans envs/
+.env
+.env.*
+*.env
+!**/envs/**/*.env.terraform.tgz
+*.tgz
+proxmox/TODO.md

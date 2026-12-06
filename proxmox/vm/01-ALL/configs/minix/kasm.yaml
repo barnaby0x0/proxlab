@@ -1,0 +1,74 @@
+---
+id: "kasm"
+vm_id: 1340
+metadata:
+  type: vm
+template_id: "1010"
+hostname: "kasm"
+fw_options:
+  enabled: true
+  output_policy: "DROP"
+  input_policy: "DROP"
+  log_level_out: "debug"
+  log_level_in: "debug"
+secgroups:
+  - security_group: "pubendpoint"
+    comment: "From security group"
+    iface: "net0"  
+domain: "net.local"
+cpu_type: "x86-64-v2-AES"
+cpu_cores: 6
+cpu_sockets: 1
+memory:
+  floating: 1024
+  dedicated: 8192
+vm_user: "sysadmin"
+disks:
+  disk0:
+    interface: "virtio0"
+    storage: "local-lvm"
+    size: 50
+    iothread: true
+    discard: "ignore"
+vm_tags: ["kasm", "docker", "terraform"]
+template_tag: "registry"
+started: true
+onboot: true
+target_node: "${proxmox_node}"
+target_node_domain: ""
+dns_servers: ["8.8.8.8", "8.8.4.4"]
+network_devices:
+  ens18:
+    bridge: "vnet01"
+    addresses: "10.1.0.41/24"
+    gateway4: "10.1.0.1"
+    firewall: true
+    routes:
+      - to: "default"
+        via: "10.1.0.1"
+        metric: "10"            
+users:
+  - name: "user"
+    password: "$6$tGz.h5alKsD5IOP2$yfQ1RTnXjdLnmCQxFG70Jf3d24YAb8Bsb/qZ/iW0aokkahPQ8qlRhgC2ZpVYkcK.CQh579k3IF3f2LTDAMsKH/"
+    groups: "[adm, sudo]"
+    lock_passwd: "false"
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    shell: "/bin/bash"
+    ssh_authorized_keys: "\n      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1oFq0GYt8j7vg2nNAJNzwBtqrdOUDp8CMQwLRiz4Vz user@ull"
+
+files: []
+
+cmds: [
+  "usermod -aG docker user",
+  # "apt-get update && apt-get install -y curl",
+  # # "modprobe fuse",
+  # "cd /tmp",
+  # "curl -O https://kasm-static-content.s3.amazonaws.com/kasm_release_1.17.0.7f020d.tar.gz",
+  # "tar -xf kasm_release_1.17.0.7f020d.tar.gz",
+  # "bash kasm_release/install.sh --accept-eula --swap-size 4096 | tee ~/kasm-install.log"
+]
+
+cloudinit_templates:
+  user_data_path: "cloud-init/user_data_hostname"
+
+deploy: true

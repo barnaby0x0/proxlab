@@ -1,0 +1,159 @@
+---
+id: "files"
+vm_id: 110
+metadata:
+  type: vm
+replicas: 1
+template_id: "1000"
+hostname: "files"
+domain: "net.local"
+cpu_type: "x86-64-v2-AES"
+cpu_cores: 1
+cpu_sockets: 1
+memory:
+  floating: 256
+  dedicated: 312
+vm_user: "sysadmin"
+disks:
+  disk0:
+    interface: "virtio0"
+    storage: "local-lvm"
+    size: 20
+    iothread: true
+    discard: "ignore"  
+vm_tags: ["files", "alpine", "terraform", "networking", "docker"]
+template_tag: "files"
+started: true
+onboot: true
+target_node: "${proxmox_node}"
+target_node_domain: ""
+dns_servers: ["8.8.8.8", "8.8.4.4"]
+firewall_enabled: false
+# fw_rules:
+#   - type: "in"
+#     action: "ACCEPT"
+#     comment: "Allow SSH rpi router"
+#     source: "192.168.1.101"
+#     dport: "22"
+#     proto: "tcp"
+#     log: "info"
+#     enabled: true 
+#   - type: "in"
+#     action: "ACCEPT"
+#     comment: "Allow vault port"
+#     source: "192.168.1.101,10.0.0.22,10.0.0.23"
+#     dport: "8200"
+#     proto: "tcp"
+#     log: "info"
+#     enabled: true  
+
+network_devices:
+  eth0:
+    bridge: "vnet01"
+    addresses: "10.1.0.20/24"
+    gateway4: "10.1.0.1"
+    firewall: false
+    dhcp: false
+    routes:
+      - to: "default"
+        via: "10.1.0.1"
+        metric: "1"
+users:
+  - name: "user"
+    password: "$6$tGz.h5alKsD5IOP2$yfQ1RTnXjdLnmCQxFG70Jf3d24YAb8Bsb/qZ/iW0aokkahPQ8qlRhgC2ZpVYkcK.CQh579k3IF3f2LTDAMsKH/"
+    groups: "[adm, sudo]"
+    lock_passwd: "false"
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    shell: "/bin/bash"
+    ssh_authorized_keys: "\n      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1oFq0GYt8j7vg2nNAJNzwBtqrdOUDp8CMQwLRiz4Vz user@ull"
+
+files:
+  - path: "/tmp/openssl.cnf"
+    permissions: "0600"
+    content: |
+      [ ca ]
+      default_ca = CA_default
+      
+      [ CA_default ]
+      dir               = /etc/pki/CA
+      certs             = $dir/certs
+      new_certs_dir     = $dir/newcerts
+      database          = $dir/index.txt
+      serial            = $dir/serial
+      RANDFILE          = $dir/private/.rand
+      private_key       = $dir/private/ca.key
+      certificate       = $dir/certs/ca.crt
+      default_md        = sha256
+      policy            = policy_loose
+      
+      [ policy_loose ]
+      countryName             = optional
+      stateOrProvinceName     = optional
+      localityName            = optional
+      organizationName        = optional
+      organizationalUnitName  = optional
+      commonName              = supplied
+      emailAddress            = optional
+      
+      [ req ]
+      default_bits       = 2048
+      distinguished_name = req_distinguished_name
+      string_mask        = utf8only
+      default_md         = sha256
+      
+      [ req_distinguished_name ]  
+
+  - path: "/tmp/docker-compose.yml"
+    permissions: "0600"
+    content: |
+      services:
+        caddy-test:
+          image: caddy:alpine
+          container_name: caddy-test
+          ports:
+            - "443:443"
+          volumes:
+            - ./Caddyfile:/etc/caddy/Caddyfile:ro
+            - ./html:/usr/share/caddy:ro
+            - ./test.lab.internal.crt:/etc/caddy/certs/test.lab.internal.crt:ro
+            - ./test.lab.internal.key:/etc/caddy/certs/test.lab.internal.key:ro
+
+  - path: "/tmp/Caddyfile"
+    permissions: "0600"
+    content: |
+      {
+        auto_https off
+      }
+
+      test.lab.internal:443 {
+        tls /etc/caddy/certs/test.lab.internal.crt /etc/caddy/certs/test.lab.internal.key
+        root * /usr/share/caddy
+        file_server
+      }
+
+      immich.internal:443 {
+        tls /etc/caddy/certs/immich.internal.crt /etc/caddy/certs/immich.internal.key
+        root * /usr/share/caddy
+        file_server
+      }                   
+
+cmds: [
+  "usermod -aG docker user",
+  "chown -R user:users /home/user",
+  "apk add bind bind-tools openssl vim",
+  "mkdir -p /root/certs-test/html",
+  "mkdir -p /root/certs-test/healthcheck",
+  "echo \"<h1>Service test opérationnel sur test.lab.internal</h1>\" > /root/certs-test/html/index.html",
+  "mv /tmp/openssl.cnf /etc/pki/CA/openssl.cnf",
+  "mv /tmp/Caddyfile /root/certs-test/Caddyfile",
+  "mv /tmp/docker-compose.yml /root/certs-test/docker-compose.yml",
+  "mkdir -p /etc/pki/CA/private /etc/pki/CA/certs /etc/pki/CA/newcerts",
+  "chmod 700 /etc/pki/CA/private",
+  "echo 1000 > /etc/pki/CA/serial",
+  "touch /etc/pki/CA/index.txt",
+]
+
+cloudinit_templates:
+  user_data_path: "cloud-init/user_data_hostname"
+
+deploy: true

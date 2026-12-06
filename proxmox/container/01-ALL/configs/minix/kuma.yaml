@@ -1,0 +1,90 @@
+---
+id: "kuma"
+vm_id: 110
+index: 0
+metadata:
+  type: lxc
+target_node: "${proxmox_node}"
+description: "Container managed by terraform: http server"
+tags: ["automation", "terraform", "kuma"]
+hostname: "kuma"
+fw_options:
+  enabled: true
+fw_rules:
+  - type: "in"
+    action: "ACCEPT"
+    comment: "Allow from caddy"
+    source: "+caddy-proxy"
+    dport: "3001"
+    proto: "tcp"
+    log: "nolog"
+    enabled: true   
+  # - type: "in"
+  #   action: "ACCEPT"
+  #   comment: "Allow from management"
+  #   source: "+management"
+  #   dport: "3001"
+  #   proto: "tcp"
+  #   log: "nolog"
+  #   enabled: false 
+  - type: "in"
+    action: "ACCEPT"
+    comment: "Allow from 10.1.0.0/24"
+    source: "10.1.0.0/24"
+    # dport: "3923"
+    log: "nolog"
+    enabled: true     
+  - type: "in"
+    action: "ACCEPT"
+    comment: "Allow SSH from management"
+    source: "+management"
+    dport: "22"
+    proto: "tcp"
+    log: "nolog"
+    enabled: true       
+cpu:
+  cores: 2
+memory:
+  dedicated: 1024
+  swap: 64
+network_interfaces:
+  eth0:
+    name: "eth0"
+    bridge: "vnet01"
+    firewall: true
+ipv4_configs:
+  eth0:
+    address: "10.1.0.16/24"
+    gateway: "10.1.0.1"
+
+disks:
+  disk0:
+    datastore_id: "local-lvm"
+    size: 20
+
+startup:
+  order: "3"
+
+unprivileged: true
+
+provision:
+  enable: true
+  connection:
+    interface: "eth0"
+  inline:
+    - |
+      apt update && apt install caddy vim jq curl gnupg -y
+      curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash - && sudo apt install -y nodejs
+      sudo apt update && sudo apt install -y git
+      git clone https://github.com/louislam/uptime-kuma.git
+      cd uptime-kuma
+      npm run setup
+      npm install pm2 -g
+      pm2 install pm2-logrotate
+      pm2 start server/server.js --name uptime-kuma
+      pm2 startup
+      
+      
+hook_script_file_id: ""
+ssh_public_keys: ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1oFq0GYt8j7vg2nNAJNzwBtqrdOUDp8CMQwLRiz4Vz user@ull"]
+deploy: true

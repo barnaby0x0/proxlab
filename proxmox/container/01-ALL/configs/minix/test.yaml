@@ -1,0 +1,64 @@
+---
+id: "testct"
+replicas: 1
+index: 0
+metadata:
+  type: lxc
+vm_id: 2003
+target_node: "${proxmox_node}"
+description: "Container managed by terraform: provision testing"
+tags: ["provision", "automation", "terraform"]
+hostname: "testct"
+firewall_enabled: false
+cpu:
+  cores: 1
+memory:
+  dedicated: 512
+# secgroups:
+#   - security_group: "test700"
+#     comment: "From security group"
+#     iface: "net0"
+network_interfaces:
+  eth0:
+    name: "eth0"
+    bridge: "vnet01"
+    firewall: false
+ipv4_configs:
+  eth0:
+    address: "10.1.0.226/24"
+    gateway: "10.1.0.1"
+
+dns:
+  servers:
+    - 10.1.0.51
+    - 1.1.1.1
+
+disks:
+  disk0:
+    datastore_id: "local-lvm"
+    size: 4
+
+unprivileged: true
+
+provision:
+  enable: true
+  connection:
+    interface: "eth0"
+  inline:
+    - |
+      export URL="${http_server_url}"
+      set -eu
+      OLDIFS=$IFS
+      IFS=','
+      set -- ${scripts}
+      IFS=$OLDIFS
+      for script in "$@"; do
+        script=$(echo "$script" | sed 's/^[ ,]*//;s/[ ,]*$//')
+        [ -z "$script" ] && continue
+        echo "Execute script: http://${http_server_url}/$script"
+        wget -q "http://${http_server_url}/$script" -O - | bash
+      done
+
+hook_script_file_id: ""
+ssh_public_keys: ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1oFq0GYt8j7vg2nNAJNzwBtqrdOUDp8CMQwLRiz4Vz user@ull"]
+deploy: true

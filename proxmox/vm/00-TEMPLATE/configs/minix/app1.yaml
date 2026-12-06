@@ -1,0 +1,16 @@
+---
+id: "app1"
+vm_id: 30000
+hostname: "app1"
+replicas: 2
+
+network_devices:
+  eth0:
+    addresses: "10.1.0.59/24"
+
+memory:
+  floating: 512
+  dedicated: 1024
+
+cpu_cores: 1
+deploy: true

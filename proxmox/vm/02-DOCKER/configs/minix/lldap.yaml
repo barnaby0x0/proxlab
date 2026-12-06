@@ -1,0 +1,8 @@
+cmds+: [
+  "mkdir -p /home/user/lldap/data",
+  "wget http://${http_server_url}/files/lldap/compose.yaml -O /home/user/lldap/compose.yaml",
+  "chown -R user:users /home/user",
+  "su -l user -c \"cd /home/user/lldap && docker compose up -d\""
+]
+
+vm_tags+: ["lldap"]

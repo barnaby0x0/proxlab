@@ -1,0 +1,25 @@
+terraform state mv -dry-run 'proxmox_sdn_subnet.this["10.1.0.0/24"]''proxmox_sdn_subnet.with_dhcp["vnet01/10.1.0.0/24"]'
+terraform state mv -dry-run 'proxmox_sdn_subnet.this["172.16.0.0/24"]' 'proxmox_sdn_subnet.with_dhcp["public01/172.16.0.0/24"]'
+
+
+terraform state rm 'proxmox_sdn_subnet.with_dhcp["vnet01/10.1.0.0/24"]'
+terraform state rm 'proxmox_sdn_subnet.with_dhcp["public01/172.16.0.0/24"]'
+
+terraform import -var-file envs/minix/network.tfvars \
+  'proxmox_sdn_subnet.with_dhcp["vnet01/10.1.0.0/24"]' \
+  'vnet01/zone01-10.1.0.0-24'
+
+terraform import -var-file envs/minix/network.tfvars \
+  'proxmox_sdn_subnet.with_dhcp["public01/172.16.0.0/24"]' \
+  'public01/dmz-172.16.0.0-24'
+
+
+pvesh set /cluster/sdn/vnets/vnet01/subnets/zone01-10.1.0.0-24 \
+  --dhcp-range start-address=10.1.0.129,end-address=10.1.0.190
+
+pvesh set /cluster/sdn/vnets/public01/subnets/dmz-172.16.0.0-24 \
+  --dhcp-range start-address=172.16.0.129,end-address=172.16.0.190
+
+pvesh set /cluster/sdn
+
+deploy_new minix network apply 

@@ -1,0 +1,307 @@
+---
+id: "monv2"
+replicas-: null
+vm_id: 2000
+hostname: "monv2"
+cpu_cores: 1
+cpu_sockets: 1
+memory:
+  floating: 512
+  dedicated: 2048
+disks:
+  disk0:
+    interface: "virtio0"
+    storage: "local-lvm"
+    size: 20
+    iothread: true
+    discard: "ignore"
+    speed:
+      iops_read: 800
+      iops_write: 800
+      iops_read_burstable: 1200
+      iops_write_burstable: 1200
+      read: 200   # en Mo/s
+      write: 200   # en Mo/s
+      read_burstable: 400   # en Mo/s
+      write_burstable: 400   # en Mo/s
+vm_tags: ["monv2", "docker", "terraform"]
+template_tag: "monv2"
+network_devices:
+  eth0:
+    bridge: "vnet01"
+    addresses: "10.1.0.40/24"
+    gateway4: "10.1.0.1"          
+
+files:
+  - path: "/tmp/config.alloy"
+    permissions: "0600"
+    content: |
+      logging {
+        level    = "debug"
+        write_to = [loki.write.loki.receiver]
+      }
+      
+      local.file_match "local_files" {
+        path_targets = [{"__path__" = "/var/log/*.log"}]
+        sync_period  = "5s"
+      }
+      
+      loki.source.file "log_scrape" {
+        targets       = local.file_match.local_files.targets
+        forward_to    = [loki.process.filter_logs.receiver]
+        tail_from_end = true
+      }
+      
+      loki.process "filter_logs" {
+        stage.drop {
+          source              = ""
+          expression          = ".*Connection closed by authenticating user root"
+          drop_counter_reason = "noisy"
+        }
+      
+        stage.regex {
+          source     = "filename"
+          expression = "/var/log/(?P<service>[\\w\\-_]+)\\.log"
+        }
+      
+        stage.static_labels {
+          values = {
+            env = "homelab",
+          }
+        }
+      
+        stage.labels {
+          values = {
+            service = "",
+          }
+        }
+      
+        forward_to = [loki.write.loki.receiver]
+      }
+      
+      loki.write "loki" {
+        endpoint {
+          url = string.format(
+            "http://%s/loki/api/v1/push",
+            coalesce(env("LOKI_HOST"), "${loki_host}:3100"),
+          )
+        }
+      }
+      // Collecte des métriques système (CPU, RAM, disque, réseau)
+      prometheus.exporter.unix "local_system" {}
+      
+      // Scrape ces métriques en interne
+      prometheus.scrape "scrape_metrics" {
+        targets    = prometheus.exporter.unix.local_system.targets
+        forward_to = [prometheus.remote_write.metrics.receiver]
+      }
+      
+      // Envoi vers Prometheus (remote_write, déjà activé côté prometheus avec --web.enable-remote-write-receiver)
+      prometheus.remote_write "metrics" {
+        endpoint {
+          url = string.format(
+            "http://%s/api/v1/write",
+            coalesce(env("PROM_HOST"), "${prometheus_host}:9090"),
+          )
+        }
+      }      
+
+  - path: "/tmp/docker-compose.yaml"
+    permissions: "0600"
+    content: |
+      services:
+        loki:
+          image: grafana/loki:3.0.0
+          ports:
+            - "3100:3100"
+          command: -config.file=/etc/loki/local-config.yaml
+        prometheus:
+          image: prom/prometheus:v2.47.0
+          volumes:
+            - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro          
+          command:
+            - --web.enable-remote-write-receiver
+            - --config.file=/etc/prometheus/prometheus.yml
+          ports:
+            - "9090:9090"          
+        pve-exporter:
+          image: prompve/prometheus-pve-exporter:latest
+          volumes:
+            - ./pve.yml:/etc/prometheus/pve.yml:ro
+          ports:
+            - "9221:9221"
+          extra_hosts:
+            - "minix:10.10.0.18"   # IP réelle de ton node Proxmox            
+          restart: unless-stopped    
+          command:
+            - --no-collector.config        
+        # alloy:
+        #   image: grafana/alloy:v1.4.3
+        #   command:
+        #     - run
+        #     - --server.http.listen-addr=0.0.0.0:12345
+        #     - --storage.path=/var/lib/alloy/data
+        #     - /etc/alloy/config.alloy
+        #   volumes:
+        #     - ./config.alloy:/etc/alloy/config.alloy:ro
+        #     - alloy-data:/var/lib/alloy/data
+        #     # Si tu veux scraper les logs de l'hôte Docker depuis ce conteneur :
+        #     - /var/log:/var/log:ro
+        #   ports:
+        #     - "12345:12345"
+        #   depends_on:
+        #     - loki
+        #     - prometheus          
+        grafana:
+          # volumes:
+          #   - ./provisioning/dashboards:/etc/grafana/provisioning/dashboards
+          #   - ./dashboards-json:/etc/grafana/provisioning/dashboards/json        
+          environment:
+            - GF_PATHS_PROVISIONING=/etc/grafana/provisioning
+            - GF_AUTH_ANONYMOUS_ENABLED=true
+            - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+          entrypoint:
+            - sh
+            - -euc
+            - |
+              mkdir -p /etc/grafana/provisioning/datasources
+              cat <<EOF > /etc/grafana/provisioning/datasources/ds.yaml
+              apiVersion: 1
+              datasources:
+              - name: Loki
+                type: loki
+                access: proxy
+                orgId: 1
+                url: http://loki:3100
+                basicAuth: false
+                isDefault: false
+                version: 1
+                editable: false
+              - name: Prometheus
+                type: prometheus
+                orgId: 1
+                url: http://prometheus:9090
+                basicAuth: false
+                isDefault: true
+                version: 1
+                editable: false
+              EOF
+              /run.sh
+          image: grafana/grafana:11.0.0
+          ports:
+            - "3000:3000"
+      volumes:
+        alloy-data:            
+
+  - path: "/tmp/dashboards.yaml"
+    permissions: "0600"
+    content: |
+      # provisioning/dashboards/dashboards.yaml
+      apiVersion: 1
+      providers:
+        - name: 'default'
+          orgId: 1
+          folder: ''
+          type: file
+          disableDeletion: false
+          updateIntervalSeconds: 30
+          allowUiUpdates: true
+          options:
+            path: /etc/grafana/provisioning/dashboards/json
+
+  - path: "/tmp/pve.yml"
+    permissions: "0600"
+    content: |
+      default:
+        user: ${PVE_USER}
+        token_name: monitoring-token
+        token_value: ${PVE_TOKEN_VALUE}
+        verify_ssl: false   
+
+  - path: "/tmp/prometheus.yml"
+    permissions: "0600"
+    content: |
+      global:
+        scrape_interval: 15s
+        evaluation_interval: 15s
+        scrape_timeout: 10s
+      
+      alerting:
+        alertmanagers:
+          - static_configs:
+              - targets: []
+                # - alertmanager:9093
+      
+      rule_files:
+        # - "first_rules.yml"
+        # - "second_rules.yml"
+      
+      scrape_configs:
+      
+        # Prometheus se scrape lui-même
+        - job_name: "prometheus"
+          static_configs:
+            - targets: ["localhost:9090"]
+              labels:
+                app: "prometheus"
+
+        # Métriques Proxmox VE (VM/CT, storage pools, cluster) via pve_exporter
+        - job_name: "pve"
+          static_configs:
+            - targets:
+                - "minix"
+          metrics_path: /pve
+          params:
+            target: ["minix"]
+          relabel_configs:
+            - source_labels: [__address__]
+              target_label: __param_target
+            - source_labels: [__param_target]
+              target_label: instance
+            - target_label: __address__
+              replacement: "pve-exporter:9221"
+      
+        - job_name: "caddy"
+          scrape_interval: 15s
+          metrics_path: "/metrics"
+          static_configs:
+            - targets: ["10.1.0.100:2019"]                
+
+
+cmds: [
+  "usermod -aG docker user",
+  "apk add curl jq",
+  "cp /tmp/docker-compose.yaml /home/user/docker-compose.yaml",
+  "cp /tmp/config.alloy /etc/alloy/config.alloy",
+  "cp /tmp/config.alloy /home/user/config.alloy",
+  "cp /tmp/pve.yml /home/user/pve.yml",
+  "cp /tmp/prometheus.yml /home/user/prometheus.yml",
+  
+  "chown user:user /home/user/config.alloy",
+  # "chown user:user /home/user/dashboards.yaml",
+  "chown user:user /home/user/docker-compose.yaml",
+  "chown user:user /home/user/pve.yml",
+  "chown user:user /home/user/prometheus.yml",
+  "chmod 777 /home/user/pve.yml",
+  "chmod 777 /home/user/prometheus.yml",
+  
+  "mkdir -p /home/user/provisioning/dashboards/json",
+  "mkdir -p /home/user/dashboards-json",
+  "cp /tmp/dashboards.yaml /home/user/provisioning/dashboards/dashboards.yaml",
+  "chown -R user:user /home/user/provisioning",
+
+  "curl --output /home/user/dashboards-json/10347_rev5.json http://${http_server_url}/files/monitoring/grafana/dashboards/10347_rev5.json",
+  "curl --output /home/user/dashboards-json/25034_rev1.json http://${http_server_url}/files/monitoring/grafana/dashboards/25034_rev1.json",
+  "curl --output /home/user/dashboards-json/22254_rev1.json http://${http_server_url}/files/monitoring/grafana/dashboards/22254_rev1.json",
+  "curl --output /home/user/dashboards-json/proxmox-minix-dashboard.json http://${http_server_url}/files/monitoring/grafana/dashboards/proxmox-minix-dashboard.json",
+
+
+  "chown -R user:user /home/user/dashboards-json",
+  "chmod 777 /home/user/provisioning/dashboards/dashboards.yaml",
+  "su -l user -c \"cd /home/user && docker compose up -d\"",
+  "echo \"/usr/bin/alloy run --storage.path /var/lib/alloy /etc/alloy/config.alloy\" | tee -a /home/user/cmds",
+  "echo \"grep -i alloy /var/log/messages | tail -n 50\" | tee -a /home/user/cmds",
+  "curl -fsSL http://${http_server_url}/files/scripts/install/monitoring/grafana/import_dashboards.sh | bash -s -- /home/user/dashboards-json",
+]
+
+deploy: true

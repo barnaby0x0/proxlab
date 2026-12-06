@@ -1,0 +1,88 @@
+---
+id: "clamav"
+vm_id: 139
+metadata:
+  type: vm
+template_id: "1000"
+hostname: "clamav"
+domain: "net.local"
+cpu_type: "x86-64-v2-AES"
+cpu_cores: 8
+cpu_sockets: 1
+memory:
+  floating: 1024
+  dedicated: 4096
+vm_user: "sysadmin"
+disks:
+  disk0:
+    interface: "virtio0"
+    storage: "local-lvm"
+    size: 20
+    iothread: true
+    discard: "ignore"
+vm_tags: ["clamav", "docker", "terraform"]
+template_tag: "registry"
+started: true
+onboot: true
+target_node: "${proxmox_node}"
+target_node_domain: ""
+dns_servers: ["8.8.8.8", "8.8.4.4"]
+network_devices:
+  eth0:
+    bridge: "vnet01"
+    addresses: "10.1.0.39/24"
+    gateway4: "10.1.0.1"
+    routes:
+      - to: "default"
+        via: "10.1.0.1"
+        metric: "10"            
+users:
+  - name: "user"
+    password: "$6$tGz.h5alKsD5IOP2$yfQ1RTnXjdLnmCQxFG70Jf3d24YAb8Bsb/qZ/iW0aokkahPQ8qlRhgC2ZpVYkcK.CQh579k3IF3f2LTDAMsKH/"
+    groups: "[adm, sudo]"
+    lock_passwd: "false"
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    shell: "/bin/bash"
+    ssh_authorized_keys: "\n      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1oFq0GYt8j7vg2nNAJNzwBtqrdOUDp8CMQwLRiz4Vz user@ull"
+
+files:
+  - path: "/tmp/scan.sh"
+    permissions: "0600"
+    content: |
+      #!/bin/bash
+      LOGFILE="/var/log/clamav/jellyfin-scan.log"
+      SCAN_DIR="/mnt/jellyfin"
+      
+      echo "=== Scan Jellyfin démarré le $(date) ===" >> "$LOGFILE"
+      
+      clamscan -r --infected --exclude-dir=/mnt/lost+found \
+               --log="$LOGFILE" \
+               --move=/mnt/quarantine "$SCAN_DIR"
+      
+      if [ $? -eq 1 ]; then
+          echo "⚠️  Menaces détectées ! Vérifie le log : $LOGFILE" | tee -a "$LOGFILE"
+          # Tu peux ajouter une notification (ex: telegram, email...)
+      else
+          echo "✅ Scan terminé : Aucun virus détecté." | tee -a "$LOGFILE"
+      fi
+      
+      echo "=== Fin du scan $(date) ===" >> "$LOGFILE"
+
+cmds: [
+   #"usermod -aG docker user",
+  "apk update && apk add clamav nfs-utils && rc-service freshclam stop && freshclam && rc-update add clamd default && rc-service clamd start",
+  "mkdir /mnt/jellyfin /mnt/quarantine",
+  "echo '10.10.0.25:/mnt/nfs/jellyfin   /mnt/jellyfin   nfs   rw,_netdev,x-systemd.automount,x-systemd.requires=network-online.target,x-systemd.mount-timeout=30   0   2' | sudo tee -a /etc/fstab",
+  "echo '10.10.0.25:/mnt/nfs/quarantine   /mnt/quarantine   nfs   rw,_netdev,x-systemd.automount,x-systemd.requires=network-online.target,x-systemd.mount-timeout=30   0   2' | sudo tee -a /etc/fstab",
+  "mount -a",
+  "mv /tmp/scan.sh /root/scan.sh && chmod +x /root/scan.sh",
+  "(crontab -l 2>/dev/null | grep -Fv \"/root/scan.sh\"; echo '*/15 * * * * /root/scan.sh') | crontab -",
+  "rc-service freshclam stop",
+  "/usr/bin/freshclam --quiet",
+  "rc-service freshclam start"
+]
+
+cloudinit_templates:
+  user_data_path: "cloud-init/user_data_hostname"
+
+deploy: true

@@ -1,0 +1,77 @@
+---
+id: "copyparty"
+vm_id: 910
+index: 0
+metadata:
+  type: lxc
+target_node: "${proxmox_node}"
+description: "Container managed by terraform: copyparty"
+tags: ["automation", "terraform", "copyparty"]
+hostname: "copyparty"
+firewall_enabled: true
+# secgroups:
+#   - security_group: "gitlab-runners"
+#     comment: "From security group"
+#     iface: "net0"
+fw_rules:
+  - type: "in"
+    action: "ACCEPT"
+    comment: "Allow from caddy"
+    source: "+caddy-proxy"
+    dport: "3923"
+    proto: "tcp"
+    log: "nolog"
+    enabled: true   
+  - type: "in"
+    action: "ACCEPT"
+    comment: "Allow from management"
+    source: "+management"
+    dport: "3923"
+    proto: "tcp"
+    log: "nolog"
+    enabled: false            
+cpu:
+  cores: 1
+memory:
+  dedicated: 512
+  swap: 64
+network_interfaces:
+  eth0:
+    name: "eth0"
+    bridge: "vnet01"
+    firewall: true
+ipv4_configs:
+  eth0:
+    address: "10.1.0.242/24"
+    gateway: "10.1.0.1"
+
+disks:
+  disk0:
+    datastore_id: "local-lvm"
+    size: 20
+
+startup:
+  order: "3"
+
+unprivileged: true
+
+provision:
+  enable: true
+  connection:
+    interface: "eth0"
+  inline:
+    - |
+      apt update && apt install --no-install-recommends caddy vim curl python3-pil ffmpeg -y
+      curl -fL --output /usr/local/bin/copyparty https://github.com/9001/copyparty/releases/latest/download/copyparty-sfx.py
+      chmod +x /usr/local/bin/copyparty
+      useradd --system --no-create-home --shell /usr/sbin/nologin copyparty
+      mkdir -p /etc/copyparty /var/lib/copyparty /var/log/copyparty
+      chown -R copyparty:copyparty /var/lib/copyparty /var/log/copyparty
+      curl --output /etc/copyparty/copyparty.conf http://${http_server_url}/files/copyparty/copyparty.conf
+      curl --output /etc/systemd/system/copyparty.service http://${http_server_url}/files/copyparty/copyparty.service
+      systemctl daemon-reload
+      systemctl enable --now copyparty
+
+hook_script_file_id: ""
+ssh_public_keys: ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1oFq0GYt8j7vg2nNAJNzwBtqrdOUDp8CMQwLRiz4Vz user@ull"]
+deploy: true

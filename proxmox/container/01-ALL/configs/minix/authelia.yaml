@@ -1,0 +1,48 @@
+---
+id: "authelia"
+vm_id: 9000
+index: 0
+metadata:
+  type: lxc
+target_node: "${proxmox_node}"
+description: "Container managed by terraform: authelia"
+tags: ["automation", "terraform", "authelia", "security"]
+hostname: "authelia"
+cpu:
+  cores: 1
+memory:
+  dedicated: 768
+  swap: 64
+network_interfaces:
+  eth0:
+    name: "eth0"
+    bridge: "vnet01"
+ipv4_configs:
+  eth0:
+    address: "10.1.0.243/24"
+    gateway: "10.1.0.1"
+
+disks:
+  disk0:
+    datastore_id: "local-lvm"
+    size: 15
+
+startup:
+  order: "3"
+
+unprivileged: true
+
+provision:
+  enable: true
+  connection:
+    interface: "eth0"
+  inline:
+    - |
+      echo ""
+      export http_server_url=${http_server_url}
+      apt-get update && apt-get install -y --no-install-recommends ca-certificates curl gnupg vim
+      curl -fsSL http://${http_server_url}/files/scripts/install/authelia/install.sh | bash  
+
+hook_script_file_id: ""
+ssh_public_keys: ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1oFq0GYt8j7vg2nNAJNzwBtqrdOUDp8CMQwLRiz4Vz user@ull"]
+deploy: true

@@ -1,0 +1,31 @@
+---
+replicas-: null
+cpu_cores: 4
+memory:
+  floating: 1024
+  dedicated: 4096
+vm_user: "sysadmin"
+disks+:
+ disk1:
+    interface: "virtio1"
+    storage: "local-lvm"
+    size: 100
+    iothread: true
+    discard: "ignore"
+
+vm_tags: ["terraform", "docker"]
+template_tag: "immich"
+
+network_devices:
+  eth0:
+    bridge: "vnet01"
+    gateway4: "10.1.0.1"       
+cmds:
+  - "wget http://${http_server_url}/files/immich/init.sh && chmod +x $PWD/init.sh"
+  - "wget http://${http_server_url}/files/immich/immich.tgz"
+  - "tar xzf $PWD/immich.tgz && rm $PWD/immich.tgz"
+  - "cp $PWD/immich/env $PWD/immich/restoredb.sh /tmp"
+  - "bash $PWD/immich/install-immich.sh"
+  - "$PWD/init.sh"
+
+deploy: false

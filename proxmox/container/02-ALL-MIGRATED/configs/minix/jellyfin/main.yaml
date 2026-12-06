@@ -1,0 +1,15 @@
+---
+id: "jellyfin1"
+vm_id: 113
+description: "Container managed by terraform: jellyfin1"
+hostname: "jellyfin1"
+
+ipv4_configs:
+  eth0+:
+    address: "10.1.0.27/24"
+
+device_passthrough:
+  - path: "/dev/dri/renderD128"
+    mode: "0666"
+
+deploy: true

@@ -1,0 +1,22 @@
+---
+id: "worker"
+vm_id: 6010
+hostname: "worker"
+replicas: 1
+
+network_devices:
+  eth0:
+    addresses: "10.1.0.32/24"
+
+memory:
+  floating: 1024
+  dedicated: 4096
+
+vm_tags: ["worker", "terraform"]
+
+cpu_cores: 4
+deploy: true
+
+cmds: [
+  "usermod -aG docker user",
+]

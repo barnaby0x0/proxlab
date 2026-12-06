@@ -1,0 +1,103 @@
+---
+replicas-: null
+
+description: "Container managed by terraform: jellyfinlxctest"
+tags: ["automation", "terraform", "jellyfinlxctest"]
+fw_options:
+  enabled: true
+fw_rules:
+  - type: "in"
+    action: "ACCEPT"
+    comment: "Allow from caddy"
+    source: "+caddy-proxy"
+    dport: "8096"
+    proto: "tcp"
+    log: "nolog"
+    enabled: true  
+  - type: "in"
+    action: "ACCEPT"
+    comment: "Allow from management"
+    source: "+management"
+    dport: "8096"
+    proto: "tcp"
+    log: "nolog"
+    enabled: true      
+  - type: "in"
+    action: "ACCEPT"
+    comment: "Allow from kuma"
+    source: "kuma"
+    dport: "8096"
+    proto: "tcp"
+    log: "nolog"
+    enabled: true         
+  - type: "in"
+    action: "ACCEPT"
+    comment: "Allow SSH from management"
+    source: "+management"
+    dport: "22"
+    proto: "tcp"
+    log: "nolog"
+    enabled: true 
+cpu:
+  cores: 4
+memory:
+  dedicated: 3072
+  swap: 64
+network_interfaces:
+  eth0:
+    name: "eth0"
+    bridge: "vnet01"
+    firewall: true    
+ipv4_configs:
+  eth0:
+    # address: "10.1.0.26/24"
+    gateway: "10.1.0.1"
+
+disks:
+  disk0:
+    datastore_id: "local-lvm"
+    size: 20
+
+idmaps:
+  # ---- UID ----
+  - container_id: 0
+    host_id: 100000
+    size: 65536
+    type: uid
+
+  # ---- GID ----
+  - container_id: 0
+    host_id: 100000
+    size: 993
+    type: gid
+
+  - container_id: 993
+    host_id: 993
+    size: 1
+    type: gid
+
+  - container_id: 994
+    host_id: 100994
+    size: 64542
+    type: gid
+
+mount_points:
+  mount0: 
+    volume: "/mnt/pve/jellyfin"
+    path: "/opt/data"   
+
+features:
+  nesting: true
+
+provision:
+  enable: true
+  connection:
+    interface: "eth0"
+  inline:
+    - |
+      apt-get update && apt-get install -y curl
+      curl -fsSL http://${http_server_url}/files/scripts/install/jellyfin/install.sh | bash
+
+      
+hook_script_file_id: ""
+ssh_public_keys: ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1oFq0GYt8j7vg2nNAJNzwBtqrdOUDp8CMQwLRiz4Vz user@ull"]
