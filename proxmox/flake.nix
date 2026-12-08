@@ -135,6 +135,7 @@
               export VAULT_TOKEN="$(pass vault/lab/VAULT_ROOT_TOKEN)"
               vault login $(pass vault/lab/VAULT_ROOT_TOKEN) > /dev/null
               export TF_VAR_api_token=$(pass proxmox/terraform/api_token)
+              export TF_VAR_proxmox_password="$(pass proxmox/password )" && export TF_VAR_proxmox_username="$(pass proxmox/username )"
               echo "Proxlab Terraform shell ready." | cowsay | lolcat
             '';
           };

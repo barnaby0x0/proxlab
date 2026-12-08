@@ -1,0 +1,52 @@
+---
+id: "forgejo"
+vm_id: 954
+replicas-: null
+description: "Container managed by terraform: forgejo"
+tags: ["terraform", "forgejo", "podman"]
+hostname: "forgejo"
+cpu:
+  cores: 4
+memory:
+  dedicated: 1024
+  swap: 512
+
+network_interfaces:
+  eth0+:
+    firewall: true
+ipv4_configs:
+  eth0:
+    address: "10.1.0.54/24"
+    gateway: "10.1.0.1"
+
+disks:
+  disk0+:
+    size: 8
+
+provision:
+  enable: true
+  connection:
+    interface: "eth0"
+  inline:
+    - |
+      sleep 5
+      apt-get update && apt-get install -y curl vim
+      curl -fsSL http://${http_server_url}/files/scripts/install/podman/install.sh | bash
+      sleep 5
+      su - podmanuser -c 'podman run --rm --network=slirp4netns docker.io/library/alpine ip addr'
+      echo "net.ipv4.ip_unprivileged_port_start=222" > /etc/sysctl.d/99-rootless-podman.conf
+      sysctl --system
+      su - podmanuser -c 'mkdir /home/podmanuser/forgejo'
+      su - podmanuser -c 'mkdir /home/podmanuser/postgres'
+      su - podmanuser -c 'podman unshare chown 1000:1000 ~/forgejo'
+      su - podmanuser -c 'podman unshare chown 1000:1000 ~/postgres'
+      curl -fsSL http://${http_server_url}/files/forgejo/compose.yaml > /home/podmanuser/compose.yaml
+      chown podmanuser:podmanuser /home/podmanuser/compose.yaml
+
+
+device_passthrough:
+  - path: "/dev/net/tun"
+    mode: "0666"
+
+deploy: true
+
