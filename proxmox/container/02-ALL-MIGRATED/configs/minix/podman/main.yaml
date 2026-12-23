@@ -1,0 +1,44 @@
+---
+id: "podman"
+vm_id: 301
+replicas: 1
+description: "Container managed by terraform: podman"
+tags: ["terraform", "podman"]
+hostname: "podman"
+cpu:
+  cores: 2
+memory:
+  dedicated: 512
+  swap: 256
+
+network_interfaces:
+  eth0+:
+    firewall: false
+ipv4_configs:
+  eth0:
+    address: "10.1.0.58/24"
+    gateway: "10.1.0.1"
+
+disks:
+  disk0+:
+    size: 3
+
+provision:
+  enable: true
+  connection:
+    interface: "eth0"
+  inline:
+    - |
+      sleep 5
+      apt-get update && apt-get install -y curl vim
+      curl -fsSL http://${http_server_url}/files/scripts/install/podman/install.sh | bash
+      sleep 1
+      echo "net.ipv4.ip_unprivileged_port_start=222" > /etc/sysctl.d/99-rootless-podman.conf
+      sysctl --system
+
+device_passthrough:
+  - path: "/dev/net/tun"
+    mode: "0666"
+
+deploy: true
+
