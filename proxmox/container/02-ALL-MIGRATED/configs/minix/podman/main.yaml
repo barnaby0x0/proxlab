@@ -23,6 +23,17 @@ disks:
   disk0+:
     size: 3
 
+idmaps:
+  - container_id: 0
+    host_id: 100000
+    size: 165536
+    type: uid
+
+  - container_id: 0
+    host_id: 100000
+    size: 165536
+    type: gid
+
 provision:
   enable: true
   connection:
