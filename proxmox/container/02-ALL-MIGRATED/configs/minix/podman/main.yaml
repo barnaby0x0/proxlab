@@ -3,7 +3,7 @@ id: "podman"
 vm_id: 301
 replicas: 1
 description: "Container managed by terraform: podman"
-tags: ["terraform", "podman"]
+tags+: ["podman"]
 hostname: "podman"
 cpu:
   cores: 2

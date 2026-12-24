@@ -48,5 +48,5 @@ device_passthrough:
   - path: "/dev/net/tun"
     mode: "0666"
 
-deploy: true
+deploy: false
 

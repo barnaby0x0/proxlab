@@ -1,0 +1,58 @@
+---
+id: "proxies"
+vm_id: 11000
+replicas: 2
+description: "Container managed by terraform: proxies"
+tags+: ["proxies"]
+hostname: "proxies"
+cpu:
+  cores: 1
+memory:
+  dedicated: 256
+  swap: 64
+network_interfaces:
+  eth0:
+    name: "eth0"
+    bridge: "vnet01"
+ipv4_configs:
+  eth0:
+    address: "10.1.0.220/24"
+    gateway: "10.1.0.1"
+dns:
+  servers:
+    - 10.1.0.51
+    - 1.1.1.1
+disks:
+  disk0:
+    datastore_id: "local-lvm"
+    size: 6
+
+provision:
+  enable: true
+  connection:
+    interface: "eth0"
+  inline:
+    - |
+      #!/bin/bash
+
+      export idx="__INDEX__"
+      export replicas="__REPLICA__"
+      export step="15"
+      export priority_base="100"
+      export virtual_ipaddress="10.1.0.101/24"
+
+      export VAULT_ADDR="${VAULT_ADDR_CI}"
+      export SECRET_ID="${SECRET_ID_CI}"
+      export ROLE_ID="${ROLE_ID_CI}"
+      export HTTP_SERVER_URL="${http_server_url}"
+
+      wget http://$${HTTP_SERVER_URL}/files/proxlab-ca-cc.crt -O /usr/local/share/ca-certificates/proxlab-ca-cc.crt
+      wget http://$${HTTP_SERVER_URL}/files/proxlab-ca.crt -O /usr/local/share/ca-certificates/proxlab-ca.crt
+      update-ca-certificates
+
+      wget http://$${HTTP_SERVER_URL}/files/proxies/install.sh -O - | bash
+      wget http://$${HTTP_SERVER_URL}/files/keepalived/install.sh -O - | bash
+      echo "PASSED" | tee /root/report
+
+
+deploy: true

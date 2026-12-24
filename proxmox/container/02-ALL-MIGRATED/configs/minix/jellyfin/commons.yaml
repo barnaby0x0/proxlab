@@ -2,7 +2,7 @@
 replicas-: null
 
 description: "Container managed by terraform: jellyfinlxctest"
-tags: ["automation", "terraform", "jellyfinlxctest"]
+tags+: ["media"]
 fw_options:
   enabled: true
 fw_rules:

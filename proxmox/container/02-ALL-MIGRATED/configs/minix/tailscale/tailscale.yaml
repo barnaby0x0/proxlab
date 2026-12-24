@@ -3,7 +3,7 @@ id: "tailscale"
 vm_id: 15000
 replicas: 1
 description: "Container managed by terraform: tailscale"
-tags: ["terraform", "tailscale", "network"]
+tags+: ["tailscale", "network"]
 hostname: "tailscale"
 cpu:
   cores: 1
@@ -32,5 +32,5 @@ provision:
       apt update && apt install caddy vim jq curl gnupg sudo -y
       curl -fsSL https://tailscale.com/install.sh | sh
 
-deploy: true
+deploy: false
 
