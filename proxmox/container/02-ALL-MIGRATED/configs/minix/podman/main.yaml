@@ -40,12 +40,12 @@ provision:
     interface: "eth0"
   inline:
     - |
-      sleep 5
-      apt-get update && apt-get install -y curl vim
-      curl -fsSL http://${http_server_url}/files/scripts/install/podman/install.sh | bash
-      sleep 1
-      echo "net.ipv4.ip_unprivileged_port_start=222" > /etc/sysctl.d/99-rootless-podman.conf
-      sysctl --system
+      # apt-get update && apt-get install -y curl vim
+      # curl -fsSL http://${http_server_url}/files/scripts/install/podman/install.sh | bash
+      wget -qO- http://${http_server_url}/files/scripts/install/podman/install.sh | bash
+      # sleep 1
+      # echo "net.ipv4.ip_unprivileged_port_start=222" > /etc/sysctl.d/99-rootless-podman.conf
+      # sysctl --system
 
 device_passthrough:
   - path: "/dev/net/tun"
