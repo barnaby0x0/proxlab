@@ -3,7 +3,7 @@ id: "technitium"
 vm_id: 953
 replicas-: null
 description: "Container managed by terraform: http server"
-tags+: ["dns"]
+tags+: ["network"]
 hostname: "technitium"
 cpu:
   cores: 2

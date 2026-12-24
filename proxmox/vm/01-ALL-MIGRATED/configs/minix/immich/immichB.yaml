@@ -2,7 +2,7 @@
 id: "immichB"
 vm_id: 401
 hostname: "immichB"
-vm_tags+: ["b"]
+vm_tags+: ["version_b"]
 
 network_devices:
   eth0+:

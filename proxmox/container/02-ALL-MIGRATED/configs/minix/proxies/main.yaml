@@ -3,7 +3,7 @@ id: "proxies"
 vm_id: 11000
 replicas: 2
 description: "Container managed by terraform: proxies"
-tags+: ["proxies"]
+tags+: ["network"]
 hostname: "proxies"
 cpu:
   cores: 1

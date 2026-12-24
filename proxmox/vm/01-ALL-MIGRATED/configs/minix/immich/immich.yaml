@@ -13,7 +13,7 @@ disks+:
     iothread: true
     discard: "ignore"
 
-vm_tags+: []
+vm_tags+: ["media"]
 template_tag: "immich"
 
 network_devices:

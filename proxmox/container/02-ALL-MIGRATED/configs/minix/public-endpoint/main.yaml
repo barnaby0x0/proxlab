@@ -3,7 +3,7 @@ id: "pubendpoint"
 vm_id: 21000
 replicas: 2
 description: "Container managed by terraform: pubendpoint"
-tags+: ["pubendpoint"]
+tags+: ["network"]
 hostname: "pubendpoint"
 fw_options:
   enabled: true
