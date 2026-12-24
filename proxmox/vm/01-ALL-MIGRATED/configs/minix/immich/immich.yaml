@@ -13,7 +13,7 @@ disks+:
     iothread: true
     discard: "ignore"
 
-vm_tags: ["terraform", "docker"]
+vm_tags+: []
 template_tag: "immich"
 
 network_devices:

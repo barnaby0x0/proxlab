@@ -83,6 +83,14 @@ cluster_secgroups:
         enabled: true   
       - type: "out"
         action: "ACCEPT"
+        comment: "Allow to internal caddy"
+        dest: "10.1.0.101"
+        proto: "tcp"
+        dport: "443"
+        log: "nolog"
+        enabled: true          
+      - type: "out"
+        action: "ACCEPT"
         comment: "Allow to kc"
         dest: "172.16.0.20"
         dport: "8080"
