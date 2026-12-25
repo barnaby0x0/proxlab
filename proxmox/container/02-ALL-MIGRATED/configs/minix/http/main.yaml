@@ -1,0 +1,32 @@
+---
+id: "http_server"
+replicas: 1
+vm_id: 920
+description: "Container managed by terraform: http server"
+tags+: ["http_server"]
+hostname: "http-server"
+fw_options:
+  enabled: false
+# secgroups:
+#   - security_group: "pubendpoint"
+#     comment: "From security group"
+#     iface: "net0"  
+cpu:
+  cores: 1
+memory:
+  dedicated: 128
+network_interfaces:
+  eth0:
+    name: "eth0"
+    bridge: "vmbr0"
+    firewall: false
+ipv4_configs:
+  eth0:
+    address: "10.10.0.31/24"
+    gateway: "10.10.0.1"
+
+disks:
+  disk0:
+    datastore_id: "local-lvm"
+    size: 20
+

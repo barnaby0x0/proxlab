@@ -1,0 +1,60 @@
+---
+id: "docker_registry"
+vm_id: 120
+replicas: 1
+description: "Container managed by terraform: docker_registry"
+tags+: ["podman"]
+hostname: "registry"
+cpu:
+  cores: 2
+memory:
+  dedicated: 512
+  swap: 256
+
+network_interfaces:
+  eth0+:
+    firewall: false
+ipv4_configs:
+  eth0:
+    address: "10.1.0.250/24"
+    gateway: "10.1.0.1"
+
+disks:
+  disk0+:
+    size: 20
+
+idmaps:
+  - container_id: 0
+    host_id: 100000
+    size: 165536
+    type: uid
+
+  - container_id: 0
+    host_id: 100000
+    size: 165536
+    type: gid
+
+provision:
+  enable: true
+  connection:
+    interface: "eth0"
+  inline:
+    - |
+      export HTPASSWD_VICTOR='${htpasswd_victor}'
+
+      wget -qO- http://${http_server_url}/files/scripts/install/podman/install.sh | bash
+      mkdir -p /home/podmanuser/registry/data
+      mkdir -p /home/podmanuser/registry-proxy-cache/data
+      wget http://${http_server_url}/files/docker/registry/compose.yaml -O /home/podmanuser/registry/compose.yaml
+      echo "$HTPASSWD_VICTOR" | tee /home/podmanuser/registry/registry.password
+      
+      chown -R podmanuser:podmanuser /home/podmanuser/registry-proxy-cache
+      chown -R podmanuser:podmanuser /home/podmanuser/registry
+      chown -R podmanuser:podmanuser /home/user/registry/registry.password
+      su -l podmanuser -c "cd /home/podmanuser/registry && podman compose up -d"
+
+device_passthrough:
+  - path: "/dev/net/tun"
+    mode: "0666"
+
+deploy: true
