@@ -2,7 +2,7 @@
 id: "http_server"
 index: 0
 replicas: 1
-vm_id: 920
+vm_id: 921
 metadata:
   type: lxc
 target_node: "${proxmox_node}"
@@ -16,9 +16,9 @@ fw_options:
 #     comment: "From security group"
 #     iface: "net0"  
 cpu:
-  cores: 1
+  cores: 2
 memory:
-  dedicated: 128
+  dedicated: 512
 network_interfaces:
   eth0:
     name: "eth0"
@@ -26,7 +26,7 @@ network_interfaces:
     firewall: false
 ipv4_configs:
   eth0:
-    address: "10.10.0.31/24"
+    address: "10.10.0.32/24"
     gateway: "10.10.0.1"
 
 disks:
