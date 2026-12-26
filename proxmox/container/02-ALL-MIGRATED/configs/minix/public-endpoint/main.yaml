@@ -1,7 +1,7 @@
 ---
 id: "pubendpoint"
 vm_id: 21000
-replicas: 2
+replicas: 1
 description: "Container managed by terraform: pubendpoint"
 tags+: ["network"]
 hostname: "pubendpoint"
