@@ -13,7 +13,7 @@ disks+:
     iothread: true
     discard: "ignore"
 
-vm_tags+: ["media"]
+vm_tags+: ["media", "docker"]
 template_tag: "immich"
 
 network_devices:

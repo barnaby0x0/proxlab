@@ -2,7 +2,7 @@
 id: "kuma"
 vm_id: 110
 description: "Container managed by terraform: http server"
-tags+: ["kuma"]
+tags+: []
 hostname: "kuma"
 fw_options:
   enabled: true
