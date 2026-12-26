@@ -19,7 +19,7 @@ network_devices:
     bridge: "vnet01"
     addresses: "10.1.0.21/24"
     gateway4: "10.1.0.1"
-started: false
+started: true
 files:
   # - path: "/etc/docker/daemon.json"
   #   permissions: "0600"
@@ -58,8 +58,10 @@ cmds: [
   "chown -R user:user /home/user/containers",
   "chown -R user:user /home/user/.secret",
   "service docker restart",
+  "echo '${wg_conf}' | base64 -d | tee /home/user/.secret/vpn/wg_confs/de-wg.conf",
   "chown -R user:user /home/user/" # TODO: understand why I have to do that
   #"su -l user -c \"cd /home/user/downloader && docker compose up -d\""
+  
 ]
 
 deploy: true
