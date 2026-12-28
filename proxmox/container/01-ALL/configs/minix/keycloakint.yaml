@@ -6,7 +6,7 @@ metadata:
   type: lxc
 target_node: "${proxmox_node}"
 description: "Container managed by terraform: keycloak internal"
-tags: ["terraform", "keycloakint", "auth"]
+tags: ["terraform", "keycloakint", "auth", "weekly-backup"]
 hostname: "keycloakint"
 cpu:
   cores: 2
@@ -32,6 +32,8 @@ disks:
 
 startup:
   order: "3"
+
+started: false
 
 unprivileged: true
 

@@ -24,6 +24,47 @@ locals {
   )
 }
 
+# locals {
+#   # Fusionne les YAML de chaque groupe (les URLs sont ignorées)
+#   hosts_raw = [
+#     for group in local.config_files_abs : merge([
+#       for f in group : yamldecode(file(f)) if !can(regex("^https?://", f))
+#     ]...)
+#   ]
+
+#   ssh_hosts = {
+#     for h in local.hosts_raw :
+#     h.hostname => split("/", h.ipv4_configs.eth0.address)[0]
+#     if try(h.deploy, false) && can(h.hostname) && can(cidrhost(h.ipv4_configs.eth0.address, 0))
+#   }
+# }
+
+# resource "local_file" "ssh_config" {
+#   filename        = pathexpand("~/.ssh/config.d/proxlab.conf")
+#   file_permission = "0600"
+
+#   content = join("\n", [
+#     for name, ip in local.ssh_hosts : <<-EOT
+#     Host ${name}
+#         HostName ${ip}
+#         User root
+#     EOT
+#   ])
+# }
+
+# resource "local_file" "ssh_config" {
+#   for_each = local.ssh_hosts
+
+#   filename        = pathexpand("~/.ssh/config.d/${each.key}.conf")
+#   file_permission = "0600"
+
+#   content = <<-EOT
+#     Host ${each.key}
+#         HostName ${each.value}
+#         User root
+#   EOT
+# }
+
 module "fleet" {
   source        = "git::https://gitlab.com/devops-0x0/tf-module-vm-fleet.git?ref=yamlutils"
   config_files  = local.config_files_abs
